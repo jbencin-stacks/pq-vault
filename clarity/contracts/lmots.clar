@@ -107,7 +107,7 @@
            (is-eq (slice? sig u0 u4) (some TYPE)))
     (let ((c (unwrap-panic (as-max-len? (unwrap-panic (slice? sig u4 u28)) u24)))
           (q (hash (concat iq D_MESG c message)))
-          ;; "0x", then one hex digit per chain. The last digit is padding.
+          ;; "0x" and 52 hex digits: one for each chain, then a digit of padding
           (digits (unwrap-panic (to-ascii? (concat q (checksum q)))))
           (zs (map chain CHAINS (repeat-iq iq) (unwrap-panic (slice? digits u2 u53)) (split-ys sig))))
       (some (hash (concat iq D_PBLC (fold append-z zs 0x)))))
@@ -120,5 +120,6 @@
 (define-read-only (verify (key (buff 48)) (message (buff 1024)) (sig (buff 1252)))
   (and (is-public-key key)
        (is-eq
-         (candidate-key (unwrap-panic (as-max-len? (unwrap-panic (slice? key u4 u24)) u20)) message sig)
+         (candidate-key
+           (unwrap-panic (as-max-len? (unwrap-panic (slice? key u4 u24)) u20)) message sig)
          (some (unwrap-panic (as-max-len? (unwrap-panic (slice? key u24 u48)) u24))))))

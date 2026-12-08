@@ -6,9 +6,15 @@
 ;; key at a time. Every withdrawal is signed with the current key and names
 ;; the key that replaces it, so no key signs twice.
 ;;
-;; A withdrawal with a valid signature always replaces the key, even if the
-;; transfer then fails, because the signature is public from then on and the
-;; key must not sign anything else. Such a withdrawal returns `(ok false)`.
+;; A withdrawal with a valid signature replaces the key even if the transfer
+;; then fails, because the signature is public from then on and the key must
+;; not sign anything else. Such a withdrawal returns `(ok false)`.
+;;
+;; Withdrawing a token calls its contract as this contract. The allowances
+;; stop that call from moving any other asset, but not from doing whatever
+;; else this contract's principal is allowed to do elsewhere, such as approving
+;; a spender on a token that supports approvals. Anyone can withdraw from any
+;; token contract, so such tokens are not safe here.
 ;;
 ;; There is no admin and no way to upgrade. A vault whose key is lost cannot
 ;; be recovered.
@@ -110,8 +116,8 @@
     (try! (use-key "stx" none amount recipient next-key sig))
     (let ((sent (and
             (<= amount balance)
-            (unwrap! (as-contract? ((with-stx amount))
-              (is-ok (stx-transfer? amount tx-sender recipient))) (ok false))
+            (is-eq (ok true) (as-contract? ((with-stx amount))
+              (is-ok (stx-transfer? amount tx-sender recipient))))
             (map-set stx-balances owner (- balance amount)))))
       (print {event: "withdraw-stx", owner: owner, amount: amount, recipient: recipient, sent: sent})
       (ok sent))))
@@ -124,8 +130,8 @@
     (try! (use-key "ft" (some asset) amount recipient next-key sig))
     (let ((sent (and
             (<= amount balance)
-            (unwrap! (as-contract? ((with-ft asset "*" amount))
-              (is-ok (contract-call? token transfer amount tx-sender recipient none))) (ok false))
+            (is-eq (ok true) (as-contract? ((with-ft asset "*" amount))
+              (is-ok (contract-call? token transfer amount tx-sender recipient none))))
             (map-set ft-balances {owner: owner, token: asset} (- balance amount)))))
       (print {event: "withdraw-ft", owner: owner, token: asset, amount: amount, recipient: recipient, sent: sent})
       (ok sent))))
@@ -138,8 +144,8 @@
     (try! (use-key "nft" (some asset) id recipient next-key sig))
     (let ((sent (and
             (is-eq (map-get? nft-owners nft) (some owner))
-            (unwrap! (as-contract? ((with-nft asset "*" (list id)))
-              (is-ok (contract-call? token transfer id tx-sender recipient))) (ok false))
+            (is-eq (ok true) (as-contract? ((with-nft asset "*" (list id)))
+              (is-ok (contract-call? token transfer id tx-sender recipient))))
             (map-delete nft-owners nft))))
       (print {event: "withdraw-nft", owner: owner, token: asset, id: id, recipient: recipient, sent: sent})
       (ok sent))))

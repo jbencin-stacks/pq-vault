@@ -1,6 +1,6 @@
 [project]
 name = "clarity"
-description = ""
+description = "A quantum-safe vault for STX and other assets"
 authors = []
 telemetry = false
 cache_dir = "./.cache"
