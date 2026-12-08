@@ -22,8 +22,8 @@ const proxy = `${deployer}.proxy`;
 
 /** The `n`th one-time key of `owner`'s vault. */
 function keyOf(owner: string, n: number) {
-  const seed = hash(new TextEncoder().encode(owner));
-  return new OneTimeKey(seed, seed.subarray(0, 16), n);
+  const encode = (s: string) => new TextEncoder().encode(s);
+  return new OneTimeKey(hash(encode(`seed ${owner}`)), hash(encode(`I ${owner}`)).subarray(0, 16), n);
 }
 
 const publicKey = (owner: string, n: number) => Cl.buffer(keyOf(owner, n).publicKey());
@@ -36,8 +36,11 @@ type Withdrawal = {
   recipient: string;
 };
 
-/** The arguments that authorize `withdrawal` with `owner`'s key `nonce`: the next key and the signature. */
-function authorize(owner: string, withdrawal: Withdrawal, nonce = 0) {
+/**
+ * The arguments that authorize `withdrawal` at `nonce`: the next key and the signature.
+ * By default the vault's key at nonce `n` is `owner`'s `n`th key.
+ */
+function authorize(owner: string, withdrawal: Withdrawal, nonce = 0, key = nonce, nextKey = nonce + 1) {
   const { result } = simnet.callReadOnlyFn(
     "pq-vault",
     "withdrawal-message",
@@ -48,16 +51,22 @@ function authorize(owner: string, withdrawal: Withdrawal, nonce = 0) {
       withdrawal.token ? Cl.some(withdrawal.token) : Cl.none(),
       Cl.uint(withdrawal.amount),
       Cl.principal(withdrawal.recipient),
-      publicKey(owner, nonce + 1),
+      publicKey(owner, nextKey),
     ],
     owner,
   );
   const message = Buffer.from(cvToValue(result).slice(2), "hex");
-  return [publicKey(owner, nonce + 1), Cl.buffer(keyOf(owner, nonce).sign(message))];
+  return [publicKey(owner, nextKey), Cl.buffer(keyOf(owner, key).sign(message))];
 }
 
-const call = (fn: string, args: ClarityValue[], sender: string) =>
-  simnet.callPublicFn("pq-vault", fn, args, sender).result;
+/** The value printed by the most recent call to the vault. */
+let printed: ClarityValue | undefined;
+
+function call(fn: string, args: ClarityValue[], sender: string) {
+  const { result, events } = simnet.callPublicFn("pq-vault", fn, args, sender);
+  printed = events.findLast((e) => e.event === "print_event")?.data.value;
+  return result;
+}
 
 const register = (owner: string) => call("register", [publicKey(owner, 0)], owner);
 
@@ -187,6 +196,13 @@ describe("withdraw-stx", () => {
     expect(held("STX", carol) - before).toBe(40n);
     expect(stxBalance(alice)).toBeUint(60);
     expectVault(alice, 1);
+    expect(printed).toBeTuple({
+      event: Cl.stringAscii("withdraw-stx"),
+      owner: Cl.principal(alice),
+      amount: Cl.uint(40),
+      recipient: Cl.principal(carol),
+      sent: Cl.bool(true),
+    });
   });
 
   it("can be repeated with each next key", () => {
@@ -205,6 +221,15 @@ describe("withdraw-stx", () => {
     expect(stxBalance(alice)).toBeUint(60);
   });
 
+  it("rejects an earlier signature even if the vault returns to the key that made it", () => {
+    const first = authorize(alice, withdrawal);
+    submit(alice, withdrawal, first);
+    // Sign with key 1 and go back to key 0
+    submit(alice, withdrawal, authorize(alice, withdrawal, 1, 1, 0));
+    expect(vaultOf(alice)).toBeSome(Cl.tuple({ key: publicKey(alice, 0), nonce: Cl.uint(2) }));
+    expect(submit(alice, withdrawal, first)).toBeErr(ERR_INVALID_SIGNATURE);
+  });
+
   it("rejects a signature made for a different amount, recipient or next key", () => {
     const [nextKey, sig] = authorize(alice, withdrawal);
     expect(submit(alice, { ...withdrawal, amount: 41 }, [nextKey, sig])).toBeErr(ERR_INVALID_SIGNATURE);
@@ -220,7 +245,9 @@ describe("withdraw-stx", () => {
   });
 
   it("rejects the owner's signature when someone else submits it", () => {
-    register(bob);
+    // Bob's vault has the same key as Alice's
+    call("register", [publicKey(alice, 0)], bob);
+    depositStx(100, bob);
     expect(submit(bob, withdrawal, authorize(alice, withdrawal))).toBeErr(ERR_INVALID_SIGNATURE);
     expect(stxBalance(alice)).toBeUint(100);
   });
@@ -231,7 +258,7 @@ describe("withdraw-stx", () => {
   });
 
   it("rejects a caller without a vault", () => {
-    expect(submit(bob, withdrawal, authorize(alice, withdrawal))).toBeErr(ERR_NOT_REGISTERED);
+    expect(withdraw(bob, withdrawal)).toBeErr(ERR_NOT_REGISTERED);
   });
 
   it("rejects a next key that is malformed or the same as the current key", () => {
@@ -309,6 +336,14 @@ describe("withdraw-ft", () => {
     expect(withdraw(alice, withdrawal)).toBeOk(Cl.bool(false));
     expect(held(FT_ASSET, vault)).toBe(100n);
     expect(ftBalance(alice)).toBeUint(100);
+    expect(printed).toBeTuple({
+      event: Cl.stringAscii("withdraw-ft"),
+      owner: Cl.principal(alice),
+      token: ft,
+      amount: Cl.uint(40),
+      recipient: Cl.principal(carol),
+      sent: Cl.bool(false),
+    });
   });
 });
 

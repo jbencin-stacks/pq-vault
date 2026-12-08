@@ -22,8 +22,8 @@ These contracts have not been audited.
    `withdraw-nft` with a recipient, the vault's next public key and a signature
    made with its current key. The recipient can be any principal.
 
-LM-OTS is a one-time signature scheme: a key that signs two different messages
-can be forged. So every withdrawal names the key that replaces the one it
+LM-OTS is a one-time signature scheme: once a key has signed two different
+messages, others can forge its signatures. So every withdrawal names the key that replaces the one it
 uses, and the owner only ever needs the seed that all their keys are derived
 from.
 
@@ -76,9 +76,12 @@ is not hardened for use with real funds.
   nothing is sent, and the vault moves to the next key. Check the result
   rather than assuming that a successful transaction moved funds.
 - **A transaction that aborts does not use up the key, but still publishes the
-  signature.** This happens if a post-condition fails or the next key is
-  malformed. The only safe move is then to submit the same withdrawal again in
-  a transaction that will not abort.
+  signature.** This happens if a post-condition fails, the next key is
+  malformed, or the token contract hits a runtime error. The only safe move is
+  then to submit the same withdrawal again. If that would abort again, the
+  vault is stuck: the only way on is a second signature from the same key,
+  which weakens it. So validate the next key before signing, and do not sign
+  for a token whose transfer might abort.
 - **Call the vault directly.** The vault identifies its owner by
   `contract-caller`, so a call through another contract acts on that
   contract's vault.
@@ -87,9 +90,15 @@ is not hardened for use with real funds.
 
 - Balances are tracked by the amounts deposited. Tokens that take a fee on
   transfer or change balances on their own are not supported.
-- A token contract is trusted with its own token only. Withdrawals let it move
-  the amount withdrawn and nothing else.
-- Deposits and the owner's vault are public, as is everything else on chain.
+- **Tokens with approvals keyed on `tx-sender` are not safe to deposit.**
+  A withdrawal calls the token contract as the vault, and anyone can open a
+  vault and withdraw from a token contract of their own. The vault's
+  allowances stop that contract from moving any asset, but not from, say,
+  approving a spender on another token that the vault holds. SIP-010 and
+  SIP-009 define no approvals, but some tokens add them.
+- Deposits call the token contract as the depositor. Use post-conditions.
+- Assets sent to the contract without calling a deposit function cannot be
+  recovered.
 
 ## Costs
 
