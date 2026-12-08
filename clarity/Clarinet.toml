@@ -1,0 +1,28 @@
+[project]
+name = "clarity"
+description = ""
+authors = []
+telemetry = false
+cache_dir = "./.cache"
+
+[[project.requirements]]
+contract_id = "SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE.sip-010-trait-ft-standard"
+
+[[project.requirements]]
+contract_id = "SP2PABAF9FTAJYNFZH93XENAJ8FVY99RRM50D2JG9.nft-trait"
+
+[contracts]
+
+[contracts.lmots]
+path = "contracts/lmots.clar"
+clarity_version = 6
+epoch = "latest"
+
+[contracts.pq-vault]
+path = "contracts/pq-vault.clar"
+clarity_version = 6
+epoch = "latest"
+
+[linter.lints]
+# `unwrap-panic` is only used where failure is impossible, to narrow buffer types
+panic = false
