@@ -63,7 +63,7 @@ describe("verify", () => {
   });
 
   it("accepts an empty message and one of the maximum length", () => {
-    for (const m of [new Uint8Array(0), new Uint8Array(512).fill(7)]) {
+    for (const m of [new Uint8Array(0), new Uint8Array(1024).fill(7)]) {
       expect(verify(publicKey, m, key.sign(m))).toBeBool(true);
     }
   });

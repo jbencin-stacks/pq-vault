@@ -1,0 +1,366 @@
+import { readFileSync } from "node:fs";
+import { Cl, ClarityValue, cvToValue } from "@stacks/transactions";
+import { beforeEach, describe, expect, it } from "vitest";
+import { hash, OneTimeKey } from "./helpers/lmots";
+
+const ERR_ALREADY_REGISTERED = Cl.uint(100);
+const ERR_NOT_REGISTERED = Cl.uint(101);
+const ERR_INVALID_KEY = Cl.uint(102);
+const ERR_INVALID_SIGNATURE = Cl.uint(103);
+
+const accounts = simnet.getAccounts();
+const deployer = simnet.deployer;
+const alice = accounts.get("wallet_1")!;
+const bob = accounts.get("wallet_2")!;
+const carol = accounts.get("wallet_3")!;
+
+const vault = `${deployer}.pq-vault`;
+const ft = Cl.contractPrincipal(deployer, "mock-ft");
+const otherFt = Cl.contractPrincipal(deployer, "other-ft");
+const nft = Cl.contractPrincipal(deployer, "mock-nft");
+const proxy = `${deployer}.proxy`;
+
+/** The `n`th one-time key of `owner`'s vault. */
+function keyOf(owner: string, n: number) {
+  const seed = hash(new TextEncoder().encode(owner));
+  return new OneTimeKey(seed, seed.subarray(0, 16), n);
+}
+
+const publicKey = (owner: string, n: number) => Cl.buffer(keyOf(owner, n).publicKey());
+
+type Withdrawal = {
+  asset: "stx" | "ft" | "nft";
+  token?: ClarityValue;
+  /** The token ID for an NFT */
+  amount: number;
+  recipient: string;
+};
+
+/** The arguments that authorize `withdrawal` with `owner`'s key `nonce`: the next key and the signature. */
+function authorize(owner: string, withdrawal: Withdrawal, nonce = 0) {
+  const { result } = simnet.callReadOnlyFn(
+    "pq-vault",
+    "withdrawal-message",
+    [
+      Cl.principal(owner),
+      Cl.uint(nonce),
+      Cl.stringAscii(withdrawal.asset),
+      withdrawal.token ? Cl.some(withdrawal.token) : Cl.none(),
+      Cl.uint(withdrawal.amount),
+      Cl.principal(withdrawal.recipient),
+      publicKey(owner, nonce + 1),
+    ],
+    owner,
+  );
+  const message = Buffer.from(cvToValue(result).slice(2), "hex");
+  return [publicKey(owner, nonce + 1), Cl.buffer(keyOf(owner, nonce).sign(message))];
+}
+
+const call = (fn: string, args: ClarityValue[], sender: string) =>
+  simnet.callPublicFn("pq-vault", fn, args, sender).result;
+
+const register = (owner: string) => call("register", [publicKey(owner, 0)], owner);
+
+const depositStx = (amount: number, owner: string, sender = owner) =>
+  call("deposit-stx", [Cl.uint(amount), Cl.principal(owner)], sender);
+
+/** Withdraw as `owner`, signing exactly what is submitted. */
+function withdraw(owner: string, withdrawal: Withdrawal, nonce = 0) {
+  return submit(owner, withdrawal, authorize(owner, withdrawal, nonce));
+}
+
+/** Submit `withdrawal` as `sender` with the given next key and signature. */
+function submit(sender: string, { asset, token, amount, recipient }: Withdrawal, authorization: ClarityValue[]) {
+  const args = [Cl.uint(amount), Cl.principal(recipient), ...authorization];
+  return call(`withdraw-${asset}`, token ? [token, ...args] : args, sender);
+}
+
+const vaultOf = (owner: string) =>
+  simnet.callReadOnlyFn("pq-vault", "get-vault", [Cl.principal(owner)], deployer).result;
+
+const expectVault = (owner: string, nonce: number) =>
+  expect(vaultOf(owner)).toBeSome(Cl.tuple({ key: publicKey(owner, nonce), nonce: Cl.uint(nonce) }));
+
+const stxBalance = (owner: string) =>
+  simnet.callReadOnlyFn("pq-vault", "get-stx-balance", [Cl.principal(owner)], owner).result;
+
+const ftBalance = (owner: string) =>
+  simnet.callReadOnlyFn("pq-vault", "get-ft-balance", [Cl.principal(owner), ft], owner).result;
+
+const nftOwner = (id: number) => simnet.callReadOnlyFn("pq-vault", "get-nft-owner", [nft, Cl.uint(id)], alice).result;
+
+/** What `address` holds on chain, outside the vault's own bookkeeping. */
+const held = (asset: string, address: string) => simnet.getAssetsMap().get(asset)?.get(address) ?? 0n;
+const FT_ASSET = ".mock-ft.mock";
+
+beforeEach(() => {
+  for (const [name, file] of [
+    ["mock-ft", "mock-ft"],
+    ["other-ft", "mock-ft"],
+    ["mock-nft", "mock-nft"],
+    ["proxy", "proxy"],
+  ]) {
+    const source = readFileSync(`tests/contracts/${file}.clar`, "utf8");
+    simnet.deployContract(name, source, null, deployer);
+  }
+  simnet.callPublicFn("mock-ft", "mint", [Cl.uint(1000), Cl.principal(alice)], deployer);
+  simnet.callPublicFn("mock-nft", "mint", [Cl.uint(1), Cl.principal(alice)], deployer);
+  simnet.callPublicFn("mock-nft", "mint", [Cl.uint(2), Cl.principal(bob)], deployer);
+});
+
+describe("register", () => {
+  it("opens a vault with the given key", () => {
+    expect(vaultOf(alice)).toBeNone();
+    expect(register(alice)).toBeOk(Cl.bool(true));
+    expectVault(alice, 0);
+  });
+
+  it("rejects a malformed key", () => {
+    const key = keyOf(alice, 0).publicKey();
+    key[3] = 8;
+    expect(call("register", [Cl.buffer(key)], alice)).toBeErr(ERR_INVALID_KEY);
+    expect(call("register", [Cl.buffer(key.subarray(0, 47))], alice)).toBeErr(ERR_INVALID_KEY);
+  });
+
+  it("cannot replace the key of an open vault", () => {
+    register(alice);
+    expect(call("register", [publicKey(alice, 1)], alice)).toBeErr(ERR_ALREADY_REGISTERED);
+    expectVault(alice, 0);
+  });
+
+  it("opens the vault of the calling contract, not of the transaction's sender", () => {
+    simnet.callPublicFn("proxy", "register", [publicKey(alice, 0)], alice);
+    expect(vaultOf(alice)).toBeNone();
+    expect(vaultOf(proxy)).toBeSome(Cl.tuple({ key: publicKey(alice, 0), nonce: Cl.uint(0) }));
+  });
+});
+
+describe("deposits", () => {
+  beforeEach(() => {
+    register(alice);
+  });
+
+  it("credit STX to the named vault, whoever sends them", () => {
+    expect(depositStx(100, alice)).toBeOk(Cl.bool(true));
+    expect(depositStx(50, alice, bob)).toBeOk(Cl.bool(true));
+    expect(stxBalance(alice)).toBeUint(150);
+    expect(stxBalance(bob)).toBeUint(0);
+    expect(held("STX", vault)).toBe(150n);
+  });
+
+  it("credit fungible tokens", () => {
+    expect(call("deposit-ft", [ft, Cl.uint(300), Cl.principal(alice)], alice)).toBeOk(Cl.bool(true));
+    expect(ftBalance(alice)).toBeUint(300);
+    expect(held(FT_ASSET, vault)).toBe(300n);
+  });
+
+  it("record the owner of an NFT", () => {
+    expect(call("deposit-nft", [nft, Cl.uint(1), Cl.principal(alice)], alice)).toBeOk(Cl.bool(true));
+    expect(nftOwner(1)).toBeSome(Cl.principal(alice));
+  });
+
+  it("are refused for a principal without a vault", () => {
+    expect(depositStx(100, bob)).toBeErr(ERR_NOT_REGISTERED);
+    expect(call("deposit-ft", [ft, Cl.uint(300), Cl.principal(bob)], alice)).toBeErr(ERR_NOT_REGISTERED);
+    expect(call("deposit-nft", [nft, Cl.uint(1), Cl.principal(bob)], alice)).toBeErr(ERR_NOT_REGISTERED);
+  });
+
+  it("fail if the token transfer fails", () => {
+    expect(call("deposit-ft", [ft, Cl.uint(1001), Cl.principal(alice)], alice)).toBeErr(Cl.uint(1));
+    expect(call("deposit-nft", [nft, Cl.uint(2), Cl.principal(alice)], alice)).toBeErr(Cl.uint(1));
+    expect(ftBalance(alice)).toBeUint(0);
+    expect(nftOwner(2)).toBeNone();
+  });
+});
+
+describe("withdraw-stx", () => {
+  const withdrawal: Withdrawal = { asset: "stx", amount: 40, recipient: carol };
+
+  beforeEach(() => {
+    register(alice);
+    depositStx(100, alice);
+  });
+
+  it("sends to the recipient and moves to the next key", () => {
+    const before = held("STX", carol);
+    expect(withdraw(alice, withdrawal)).toBeOk(Cl.bool(true));
+    expect(held("STX", carol) - before).toBe(40n);
+    expect(stxBalance(alice)).toBeUint(60);
+    expectVault(alice, 1);
+  });
+
+  it("can be repeated with each next key", () => {
+    withdraw(alice, withdrawal);
+    expect(withdraw(alice, withdrawal, 1)).toBeOk(Cl.bool(true));
+    expect(withdraw(alice, { ...withdrawal, amount: 20 }, 2)).toBeOk(Cl.bool(true));
+    expect(stxBalance(alice)).toBeUint(0);
+    expectVault(alice, 3);
+  });
+
+  it("rejects a withdrawal that was already made", () => {
+    const authorization = authorize(alice, withdrawal);
+    submit(alice, withdrawal, authorization);
+    // The next key it names is the current key by now
+    expect(submit(alice, withdrawal, authorization)).toBeErr(ERR_INVALID_KEY);
+    expect(stxBalance(alice)).toBeUint(60);
+  });
+
+  it("rejects a signature made for a different amount, recipient or next key", () => {
+    const [nextKey, sig] = authorize(alice, withdrawal);
+    expect(submit(alice, { ...withdrawal, amount: 41 }, [nextKey, sig])).toBeErr(ERR_INVALID_SIGNATURE);
+    expect(submit(alice, { ...withdrawal, recipient: bob }, [nextKey, sig])).toBeErr(ERR_INVALID_SIGNATURE);
+    expect(submit(alice, withdrawal, [publicKey(alice, 2), sig])).toBeErr(ERR_INVALID_SIGNATURE);
+    expectVault(alice, 0);
+  });
+
+  it("rejects a signature made for another asset", () => {
+    call("deposit-ft", [ft, Cl.uint(100), Cl.principal(alice)], alice);
+    const authorization = authorize(alice, withdrawal);
+    expect(submit(alice, { ...withdrawal, asset: "ft", token: ft }, authorization)).toBeErr(ERR_INVALID_SIGNATURE);
+  });
+
+  it("rejects the owner's signature when someone else submits it", () => {
+    register(bob);
+    expect(submit(bob, withdrawal, authorize(alice, withdrawal))).toBeErr(ERR_INVALID_SIGNATURE);
+    expect(stxBalance(alice)).toBeUint(100);
+  });
+
+  it("rejects the owner's signature when a contract submits it for them", () => {
+    const args = [Cl.uint(40), Cl.principal(carol), ...authorize(alice, withdrawal)];
+    expect(simnet.callPublicFn("proxy", "withdraw-stx", args, alice).result).toBeErr(ERR_NOT_REGISTERED);
+  });
+
+  it("rejects a caller without a vault", () => {
+    expect(submit(bob, withdrawal, authorize(alice, withdrawal))).toBeErr(ERR_NOT_REGISTERED);
+  });
+
+  it("rejects a next key that is malformed or the same as the current key", () => {
+    const [, sig] = authorize(alice, withdrawal);
+    const malformed = Cl.buffer(keyOf(alice, 1).publicKey().subarray(0, 47));
+    expect(submit(alice, withdrawal, [malformed, sig])).toBeErr(ERR_INVALID_KEY);
+    expect(submit(alice, withdrawal, [publicKey(alice, 0), sig])).toBeErr(ERR_INVALID_KEY);
+  });
+
+  it("uses up the key without sending anything if the balance is too low", () => {
+    register(bob);
+    const before = held("STX", carol);
+    // Bob's vault is empty, but the contract holds Alice's 100
+    expect(withdraw(bob, withdrawal)).toBeOk(Cl.bool(false));
+    expect(held("STX", carol)).toBe(before);
+    expect(stxBalance(alice)).toBeUint(100);
+    expectVault(bob, 1);
+
+    depositStx(40, bob);
+    expect(withdraw(bob, withdrawal, 1)).toBeOk(Cl.bool(true));
+  });
+
+  it("uses up the key if the transfer fails", () => {
+    expect(withdraw(alice, { ...withdrawal, amount: 0 })).toBeOk(Cl.bool(false));
+    expect(stxBalance(alice)).toBeUint(100);
+    expectVault(alice, 1);
+  });
+});
+
+describe("withdraw-ft", () => {
+  const withdrawal: Withdrawal = { asset: "ft", token: ft, amount: 40, recipient: carol };
+
+  beforeEach(() => {
+    register(alice);
+    call("deposit-ft", [ft, Cl.uint(100), Cl.principal(alice)], alice);
+  });
+
+  it("sends to the recipient and moves to the next key", () => {
+    expect(withdraw(alice, withdrawal)).toBeOk(Cl.bool(true));
+    expect(held(FT_ASSET, carol)).toBe(40n);
+    expect(ftBalance(alice)).toBeUint(60);
+    expectVault(alice, 1);
+  });
+
+  it("rejects a signature made for a different token", () => {
+    const authorization = authorize(alice, withdrawal);
+    expect(submit(alice, { ...withdrawal, token: otherFt }, authorization)).toBeErr(ERR_INVALID_SIGNATURE);
+  });
+
+  it("keeps each token's balances apart", () => {
+    expect(withdraw(alice, { ...withdrawal, token: otherFt })).toBeOk(Cl.bool(false));
+    expect(ftBalance(alice)).toBeUint(100);
+  });
+
+  it("uses up the key without sending anything if the balance is too low", () => {
+    register(bob);
+    expect(withdraw(bob, withdrawal)).toBeOk(Cl.bool(false));
+    expect(held(FT_ASSET, carol)).toBe(0n);
+    expectVault(bob, 1);
+  });
+
+  it("uses up the key if the token refuses the transfer", () => {
+    simnet.callPublicFn("mock-ft", "set-failing", [Cl.bool(true)], deployer);
+    expect(withdraw(alice, withdrawal)).toBeOk(Cl.bool(false));
+    expect(ftBalance(alice)).toBeUint(100);
+    expectVault(alice, 1);
+
+    simnet.callPublicFn("mock-ft", "set-failing", [Cl.bool(false)], deployer);
+    expect(withdraw(alice, withdrawal, 1)).toBeOk(Cl.bool(true));
+    expect(ftBalance(alice)).toBeUint(60);
+  });
+
+  it("does not let the token take more than the amount withdrawn", () => {
+    simnet.callPublicFn("mock-ft", "set-skim", [Cl.uint(10)], deployer);
+    expect(withdraw(alice, withdrawal)).toBeOk(Cl.bool(false));
+    expect(held(FT_ASSET, vault)).toBe(100n);
+    expect(ftBalance(alice)).toBeUint(100);
+  });
+});
+
+describe("withdraw-nft", () => {
+  const withdrawal: Withdrawal = { asset: "nft", token: nft, amount: 1, recipient: carol };
+  const ownerOnChain = (id: number) => simnet.callReadOnlyFn("mock-nft", "get-owner", [Cl.uint(id)], alice).result;
+
+  beforeEach(() => {
+    register(alice);
+    register(bob);
+    call("deposit-nft", [nft, Cl.uint(1), Cl.principal(alice)], alice);
+  });
+
+  it("sends to the recipient and moves to the next key", () => {
+    expect(withdraw(alice, withdrawal)).toBeOk(Cl.bool(true));
+    expect(ownerOnChain(1)).toBeOk(Cl.some(Cl.principal(carol)));
+    expect(nftOwner(1)).toBeNone();
+    expectVault(alice, 1);
+  });
+
+  it("uses up the key without sending anything if the NFT is in someone else's vault", () => {
+    expect(withdraw(bob, withdrawal)).toBeOk(Cl.bool(false));
+    expect(ownerOnChain(1)).toBeOk(Cl.some(Cl.principal(vault)));
+    expect(nftOwner(1)).toBeSome(Cl.principal(alice));
+    expectVault(bob, 1);
+  });
+
+  it("rejects a signature made for a fungible token withdrawal", () => {
+    const authorization = authorize(alice, { ...withdrawal, asset: "ft" });
+    expect(submit(alice, withdrawal, authorization)).toBeErr(ERR_INVALID_SIGNATURE);
+  });
+});
+
+describe("withdrawal-message", () => {
+  it("is the consensus encoding of the withdrawal, the vault contract and the chain", () => {
+    const { result } = simnet.callReadOnlyFn(
+      "pq-vault",
+      "withdrawal-message",
+      [Cl.principal(alice), Cl.uint(5), Cl.stringAscii("ft"), Cl.some(ft), Cl.uint(40), Cl.principal(carol), publicKey(alice, 6)],
+      alice,
+    );
+    const expected = Cl.tuple({
+      vault: Cl.principal(vault),
+      chain: Cl.uint(0x80000000),
+      owner: Cl.principal(alice),
+      nonce: Cl.uint(5),
+      asset: Cl.stringAscii("ft"),
+      token: Cl.some(ft),
+      amount: Cl.uint(40),
+      recipient: Cl.principal(carol),
+      "next-key": publicKey(alice, 6),
+    });
+    expect(result).toBeBuff(Buffer.from(Cl.serialize(expected), "hex"));
+  });
+});
