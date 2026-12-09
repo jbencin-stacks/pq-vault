@@ -1,15 +1,18 @@
-# PQ Vault contracts
+# pqSTX contracts
 
 A vault for STX, SIP-010 tokens and SIP-009 NFTs on Stacks. Withdrawals need a
 hash-based, post-quantum signature in addition to the owner's ordinary
 transaction signature, so funds stay safe even if the owner's secp256k1 key is
 broken.
 
+STX in a vault shows up in the owner's wallet as a SIP-10 token named "pqSTX".
+This token is **not transferable**, since the SIP-10 transfer function cannot accept PQ signatures.
+
 These contracts have not been audited.
 
 | Contract | Purpose |
 |---|---|
-| [`pq-vault`](contracts/pq-vault.clar) | Holds the assets and the keys |
+| [`pqstx`](contracts/pqstx.clar) | Holds the assets and the keys, and is the pqSTX token |
 | [`lmots`](contracts/lmots.clar) | Verifies LM-OTS signatures |
 
 ## How it works
@@ -29,6 +32,20 @@ from.
 
 There is no admin, no upgrade path and no recovery. If the seed is lost, so
 are the vault's contents.
+
+## The pqSTX token
+
+`deposit-stx` mints pqSTX to the vault's owner, one for each STX deposited,
+and `withdraw-stx` burns them. The contract implements the SIP-010 trait so
+that wallets and explorers show the balance, but `transfer` always fails with
+`(err u104)`: moving pqSTX would move the STX behind it without the
+post-quantum signature. The only way to move the value is `withdraw-stx`.
+
+A withdrawal burns pqSTX from the owner, which counts as the owner sending
+them. A transaction in deny mode needs a post-condition that allows it.
+
+Other tokens and NFTs in a vault have no such token. Read them with
+`get-ft-balance` and `get-nft-owner`.
 
 ## Signatures
 
@@ -52,7 +69,7 @@ The message is the consensus encoding of this tuple, which
 
 | Field | Type | Value |
 |---|---|---|
-| `vault` | `principal` | The `pq-vault` contract |
+| `vault` | `principal` | The `pqstx` contract |
 | `chain` | `uint` | The chain ID |
 | `owner` | `principal` | The vault's owner |
 | `nonce` | `uint` | The vault's nonce, from `get-vault` |
@@ -107,7 +124,7 @@ Measured on simnet at epoch 4.0 with Clarity 6:
 | Call | Runtime |
 |---|---|
 | `register` | 16,000 |
-| `deposit-stx` | 14,000 |
+| `deposit-stx` | 16,000 |
 | `withdraw-stx` | 900,000 to 1,000,000 |
 
 The block limit is 5,000,000,000. A withdrawal transaction is about 1.5 KB,

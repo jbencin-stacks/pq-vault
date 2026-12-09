@@ -1,6 +1,6 @@
 [project]
-name = "clarity"
-description = "A quantum-safe vault for STX and other assets"
+name = "pqstx"
+description = "pqSTX: STX and other assets behind a post-quantum signature"
 authors = []
 telemetry = false
 cache_dir = "./.cache"
@@ -18,8 +18,8 @@ path = "contracts/lmots.clar"
 clarity_version = 6
 epoch = "latest"
 
-[contracts.pq-vault]
-path = "contracts/pq-vault.clar"
+[contracts.pqstx]
+path = "contracts/pqstx.clar"
 clarity_version = 6
 epoch = "latest"
 

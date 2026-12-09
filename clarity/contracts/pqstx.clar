@@ -1,6 +1,10 @@
-;; A vault for STX, fungible tokens and NFTs whose withdrawals need a
+;; pqSTX: a vault for STX, fungible tokens and NFTs whose withdrawals need a
 ;; hash-based one-time signature (see `lmots.clar`) in addition to the owner's
 ;; ordinary transaction signature.
+;;
+;; STX in a vault are represented by the SIP-010 token pqSTX, minted to the
+;; owner on deposit and burned on withdrawal. It cannot be transferred, since a
+;; transfer would move the STX behind it without the one-time signature.
 ;;
 ;; A vault belongs to the principal that registered it and holds one public
 ;; key at a time. Every withdrawal is signed with the current key and names
@@ -19,6 +23,7 @@
 ;; There is no admin and no way to upgrade. A vault whose key is lost cannot
 ;; be recovered.
 
+(impl-trait 'SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE.sip-010-trait-ft-standard.sip-010-trait)
 (use-trait ft-trait 'SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE.sip-010-trait-ft-standard.sip-010-trait)
 (use-trait nft-trait 'SP2PABAF9FTAJYNFZH93XENAJ8FVY99RRM50D2JG9.nft-trait.nft-trait)
 
@@ -26,18 +31,17 @@
 (define-constant ERR_NOT_REGISTERED (err u101))
 (define-constant ERR_INVALID_KEY (err u102))
 (define-constant ERR_INVALID_SIGNATURE (err u103))
+(define-constant ERR_NOT_TRANSFERABLE (err u104))
+
+(define-fungible-token pqstx)
 
 ;; `nonce` counts the keys this vault has used up
 (define-map vaults principal {key: (buff 48), nonce: uint})
-(define-map stx-balances principal uint)
 (define-map ft-balances {owner: principal, token: principal} uint)
 (define-map nft-owners {token: principal, id: uint} principal)
 
 (define-read-only (get-vault (owner principal))
   (map-get? vaults owner))
-
-(define-read-only (get-stx-balance (owner principal))
-  (default-to u0 (map-get? stx-balances owner)))
 
 (define-read-only (get-ft-balance (owner principal) (token principal))
   (default-to u0 (map-get? ft-balances {owner: owner, token: token})))
@@ -55,6 +59,31 @@
     {vault: current-contract, chain: chain-id, owner: owner, nonce: nonce, asset: asset,
      token: token, amount: amount, recipient: recipient, next-key: next-key})))
 
+;; SIP-010
+
+;; #[allow(unnecessary_public)]
+(define-public (transfer
+    (amount_ uint) (sender_ principal) (recipient_ principal) (memo_ (optional (buff 34))))
+  ERR_NOT_TRANSFERABLE)
+
+(define-read-only (get-name)
+  (ok "pqSTX"))
+
+(define-read-only (get-symbol)
+  (ok "pqSTX"))
+
+(define-read-only (get-decimals)
+  (ok u6))
+
+(define-read-only (get-balance (owner principal))
+  (ok (ft-get-balance pqstx owner)))
+
+(define-read-only (get-total-supply)
+  (ok (ft-get-supply pqstx)))
+
+(define-read-only (get-token-uri)
+  (ok none))
+
 ;; Open the caller's vault. The key cannot be replaced except by a withdrawal.
 (define-public (register (key (buff 48)))
   (begin
@@ -67,7 +96,7 @@
   (begin
     (asserts! (is-some (map-get? vaults owner)) ERR_NOT_REGISTERED)
     (try! (stx-transfer? amount tx-sender current-contract))
-    (map-set stx-balances owner (+ (get-stx-balance owner) amount))
+    (try! (ft-mint? pqstx amount owner))
     (print {event: "deposit-stx", owner: owner, amount: amount})
     (ok true)))
 
@@ -112,13 +141,13 @@
 (define-public (withdraw-stx
     (amount uint) (recipient principal) (next-key (buff 48)) (sig (buff 1252)))
   (let ((owner contract-caller)
-        (balance (get-stx-balance owner)))
+        (balance (ft-get-balance pqstx owner)))
     (try! (use-key "stx" none amount recipient next-key sig))
     (let ((sent (and
             (<= amount balance)
             (is-eq (ok true) (as-contract? ((with-stx amount))
               (is-ok (stx-transfer? amount tx-sender recipient))))
-            (map-set stx-balances owner (- balance amount)))))
+            (is-ok (ft-burn? pqstx amount owner)))))
       (print {event: "withdraw-stx", owner: owner, amount: amount, recipient: recipient, sent: sent})
       (ok sent))))
 
