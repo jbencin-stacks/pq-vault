@@ -181,8 +181,8 @@ Measured on simnet at epoch 4.0 with Clarity 6:
 |---|---|
 | `register` | 21,000 |
 | `deposit-stx` | 21,000 |
-| `withdraw-stx` | 900,000 to 1,000,000 |
-| `transfer-stx`, `transfer-ft`, `transfer-nft` | 850,000 to 1,000,000 |
+| `withdraw-stx` | 550,000 to 620,000 |
+| `transfer-stx`, `transfer-ft`, `transfer-nft` | 520,000 to 620,000 |
 
 The block limit is 5,000,000,000. A withdrawal transaction is about 1.5 KB,
 most of it the signature.
