@@ -6,6 +6,7 @@
 ;; owner on deposit and burned on withdrawal. SIP-010's `transfer` always
 ;; fails, since it would move the STX behind the token without the one-time
 ;; signature. `transfer-stx` takes one, and moves pqSTX to another vault.
+;; `transfer-ft` and `transfer-nft` do the same for the other assets.
 ;;
 ;; A vault belongs to the principal that registered it and holds one public
 ;; key at a time. Every withdrawal, and every transfer to another vault, is
@@ -36,6 +37,8 @@
 (define-constant ERR_NOT_TRANSFERABLE (err u104))
 (define-constant ERR_NOT_OWNER (err u105))
 
+(define-constant MAX_UINT u340282366920938463463374607431768211455)
+
 (define-fungible-token pqstx)
 
 ;; `nonce` counts the keys this vault has used up
@@ -62,15 +65,16 @@
     {vault: current-contract, chain: chain-id, owner: owner, nonce: nonce, asset: asset,
      token: token, amount: amount, recipient: recipient, next-key: next-key})))
 
-;; The bytes the sender signs to authorize a transfer to another vault. `nonce`
-;; is the current nonce of the sender's vault. The fields differ from a
-;; withdrawal's, so a signature over one never passes for the other.
+;; The bytes the sender signs to authorize a transfer to another vault. `asset`,
+;; `token` and `amount` are as for a withdrawal, `memo` is `none` for an NFT,
+;; and `nonce` is the current nonce of the sender's vault. The fields differ
+;; from a withdrawal's, so a signature over one never passes for the other.
 (define-read-only (transfer-message
-    (sender principal) (nonce uint) (amount uint) (recipient principal)
-    (memo (optional (buff 34))) (next-key (buff 48)))
+    (sender principal) (nonce uint) (asset (string-ascii 3)) (token (optional principal))
+    (amount uint) (recipient principal) (memo (optional (buff 34))) (next-key (buff 48)))
   (unwrap-panic (to-consensus-buff?
-    {vault: current-contract, chain: chain-id, sender: sender, nonce: nonce, amount: amount,
-     recipient: recipient, memo: memo, next-key: next-key})))
+    {vault: current-contract, chain: chain-id, sender: sender, nonce: nonce, asset: asset,
+     token: token, amount: amount, recipient: recipient, memo: memo, next-key: next-key})))
 
 ;; SIP-010
 
@@ -153,6 +157,17 @@
       (withdrawal-message contract-caller (get nonce vault) asset token amount recipient next-key)
       next-key sig)))
 
+;; Check the caller's signature over a transfer from their vault and replace
+;; their key.
+(define-private (use-key-to-transfer
+    (asset (string-ascii 3)) (token (optional principal)) (amount uint) (sender principal)
+    (recipient principal) (memo (optional (buff 34))) (next-key (buff 48)) (sig (buff 1252)))
+  (let ((vault (unwrap! (map-get? vaults contract-caller) ERR_NOT_REGISTERED)))
+    (asserts! (is-eq sender contract-caller) ERR_NOT_OWNER)
+    (replace-key vault
+      (transfer-message sender (get nonce vault) asset token amount recipient memo next-key)
+      next-key sig)))
+
 ;; The withdrawals return `(ok true)` if the asset was sent and `(ok false)`
 ;; if the signature was valid but the caller's balance or the transfer fell
 ;; short. Either way the key has been replaced.
@@ -198,22 +213,56 @@
       (print {event: "withdraw-nft", owner: owner, token: asset, id: id, recipient: recipient, sent: sent})
       (ok sent))))
 
-;; Move pqSTX from the caller's vault to another vault. This is SIP-010's
-;; `transfer` with the next key and the signature that every use of a key
-;; needs. `sender` must be the caller.
+;; The transfers move an asset from the caller's vault to another vault. They
+;; take the arguments of the SIP-010 or SIP-009 `transfer`, then the next key
+;; and the signature that every use of a key needs. `sender` must be the
+;; caller. The asset stays in this contract, and the token contract is not
+;; called.
 ;;
-;; Returns `(ok true)` if the pqSTX moved and `(ok false)` if the signature was
-;; valid but the recipient has no vault or the transfer failed. Either way the
-;; key has been replaced.
+;; They return `(ok true)` if the asset moved and `(ok false)` if the signature
+;; was valid but the recipient has no vault, the recipient is the sender, the
+;; amount is zero or the sender does not have the asset. Either way the key has
+;; been replaced.
+
 (define-public (transfer-stx
     (amount uint) (sender principal) (recipient principal) (memo (optional (buff 34)))
     (next-key (buff 48)) (sig (buff 1252)))
-  (let ((vault (unwrap! (map-get? vaults contract-caller) ERR_NOT_REGISTERED)))
-    (asserts! (is-eq sender contract-caller) ERR_NOT_OWNER)
-    (try! (replace-key vault
-      (transfer-message sender (get nonce vault) amount recipient memo next-key) next-key sig))
+  (begin
+    (try! (use-key-to-transfer "stx" none amount sender recipient memo next-key sig))
     (let ((sent (and
             (is-some (map-get? vaults recipient))
             (is-ok (ft-transfer? pqstx amount sender recipient)))))
       (print {event: "transfer-stx", sender: sender, amount: amount, recipient: recipient, memo: memo, sent: sent})
+      (ok sent))))
+
+;; Also returns `(ok false)` if the recipient's balance would overflow, which
+;; takes a token that reports transfers it did not make.
+(define-public (transfer-ft
+    (token principal) (amount uint) (sender principal) (recipient principal)
+    (memo (optional (buff 34))) (next-key (buff 48)) (sig (buff 1252)))
+  (let ((balance (get-ft-balance sender token))
+        (credit (get-ft-balance recipient token)))
+    (try! (use-key-to-transfer "ft" (some token) amount sender recipient memo next-key sig))
+    (let ((sent (and
+            (is-some (map-get? vaults recipient))
+            (not (is-eq sender recipient))
+            (> amount u0)
+            (<= amount balance)
+            (<= amount (- MAX_UINT credit))
+            (map-set ft-balances {owner: sender, token: token} (- balance amount))
+            (map-set ft-balances {owner: recipient, token: token} (+ credit amount)))))
+      (print {event: "transfer-ft", sender: sender, token: token, amount: amount, recipient: recipient, memo: memo, sent: sent})
+      (ok sent))))
+
+(define-public (transfer-nft
+    (token principal) (id uint) (sender principal) (recipient principal)
+    (next-key (buff 48)) (sig (buff 1252)))
+  (let ((nft {token: token, id: id}))
+    (try! (use-key-to-transfer "nft" (some token) id sender recipient none next-key sig))
+    (let ((sent (and
+            (is-some (map-get? vaults recipient))
+            (not (is-eq sender recipient))
+            (is-eq (map-get? nft-owners nft) (some sender))
+            (map-set nft-owners nft recipient))))
+      (print {event: "transfer-nft", sender: sender, token: token, id: id, recipient: recipient, sent: sent})
       (ok sent))))

@@ -65,7 +65,10 @@ function authorize(owner: string, withdrawal: Withdrawal, nonce = 0, key = nonce
 }
 
 type Transfer = {
-  amount: number;
+  asset: "stx" | "ft" | "nft";
+  token?: ClarityValue;
+  /** The token ID for an NFT */
+  amount: number | bigint;
   sender: string;
   recipient: string;
   memo?: ClarityValue;
@@ -76,12 +79,21 @@ type Transfer = {
  * By default the sender signs.
  */
 function authorizeTransfer(transfer: Transfer, nonce = 0, signer = transfer.sender) {
-  const { amount, sender, recipient, memo = Cl.none() } = transfer;
+  const { asset, token, amount, sender, recipient, memo = Cl.none() } = transfer;
   const nextKey = publicKey(signer, nonce + 1);
   const { result } = simnet.callReadOnlyFn(
     "pqstx",
     "transfer-message",
-    [Cl.principal(sender), Cl.uint(nonce), Cl.uint(amount), Cl.principal(recipient), memo, nextKey],
+    [
+      Cl.principal(sender),
+      Cl.uint(nonce),
+      Cl.stringAscii(asset),
+      token ? Cl.some(token) : Cl.none(),
+      Cl.uint(amount),
+      Cl.principal(recipient),
+      memo,
+      nextKey,
+    ],
     sender,
   );
   return [nextKey, sign(signer, nonce, result)];
@@ -112,22 +124,27 @@ function submit(sender: string, { asset, token, amount, recipient }: Withdrawal,
   return call(`withdraw-${asset}`, token ? [token, ...args] : args, sender);
 }
 
-const transferArgs = ({ amount, sender, recipient, memo = Cl.none() }: Transfer, authorization: ClarityValue[]) => [
+/** The arguments of the transfer function for `transfer`'s asset. Only an NFT's takes no memo. */
+const transferArgs = (
+  { asset, token, amount, sender, recipient, memo = Cl.none() }: Transfer,
+  authorization: ClarityValue[],
+) => [
+  ...(token ? [token] : []),
   Cl.uint(amount),
   Cl.principal(sender),
   Cl.principal(recipient),
-  memo,
+  ...(asset === "nft" ? [] : [memo]),
   ...authorization,
 ];
 
 /** Transfer as the sender, signing exactly what is submitted. */
-function transferStx(transfer: Transfer, nonce = 0) {
+function transferAs(transfer: Transfer, nonce = 0) {
   return submitTransfer(transfer.sender, transfer, authorizeTransfer(transfer, nonce));
 }
 
 /** Submit `transfer` as `caller` with the given next key and signature. */
 function submitTransfer(caller: string, transfer: Transfer, authorization: ClarityValue[]) {
-  return call("transfer-stx", transferArgs(transfer, authorization), caller);
+  return call(`transfer-${transfer.asset}`, transferArgs(transfer, authorization), caller);
 }
 
 const vaultOf = (owner: string) =>
@@ -141,8 +158,8 @@ const readOnly = (fn: string, ...args: ClarityValue[]) => simnet.callReadOnlyFn(
 /** `owner`'s pqSTX */
 const stxBalance = (owner: string) => readOnly("get-balance", Cl.principal(owner));
 
-const ftBalance = (owner: string) =>
-  simnet.callReadOnlyFn("pqstx", "get-ft-balance", [Cl.principal(owner), ft], owner).result;
+const ftBalance = (owner: string, token = ft) =>
+  simnet.callReadOnlyFn("pqstx", "get-ft-balance", [Cl.principal(owner), token], owner).result;
 
 const nftOwner = (id: number) => simnet.callReadOnlyFn("pqstx", "get-nft-owner", [nft, Cl.uint(id)], alice).result;
 
@@ -431,7 +448,7 @@ describe("withdraw-nft", () => {
 
 describe("transfer-stx", () => {
   const memo = Cl.some(Cl.bufferFromAscii("invoice 7"));
-  const transfer: Transfer = { amount: 40, sender: alice, recipient: bob, memo };
+  const transfer: Transfer = { asset: "stx", amount: 40, sender: alice, recipient: bob, memo };
 
   beforeEach(() => {
     register(alice);
@@ -440,7 +457,7 @@ describe("transfer-stx", () => {
   });
 
   it("moves pqSTX to the recipient's vault and moves the sender to the next key", () => {
-    expect(transferStx(transfer)).toBeOk(Cl.bool(true));
+    expect(transferAs(transfer)).toBeOk(Cl.bool(true));
     expect(stxBalance(alice)).toBeOk(Cl.uint(60));
     expect(stxBalance(bob)).toBeOk(Cl.uint(40));
     expectVault(alice, 1);
@@ -459,7 +476,7 @@ describe("transfer-stx", () => {
   });
 
   it("lets the recipient withdraw what they received with their own key", () => {
-    transferStx(transfer);
+    transferAs(transfer);
     const before = held("STX", carol);
     expect(withdraw(bob, { asset: "stx", amount: 40, recipient: carol })).toBeOk(Cl.bool(true));
     expect(held("STX", carol) - before).toBe(40n);
@@ -467,8 +484,8 @@ describe("transfer-stx", () => {
   });
 
   it("can be repeated with each next key", () => {
-    transferStx(transfer);
-    expect(transferStx({ ...transfer, memo: undefined }, 1)).toBeOk(Cl.bool(true));
+    transferAs(transfer);
+    expect(transferAs({ ...transfer, memo: undefined }, 1)).toBeOk(Cl.bool(true));
     expect(stxBalance(bob)).toBeOk(Cl.uint(80));
     expectVault(alice, 2);
   });
@@ -539,7 +556,7 @@ describe("transfer-stx", () => {
   });
 
   it("rejects a caller without a vault", () => {
-    expect(transferStx({ ...transfer, sender: carol })).toBeErr(ERR_NOT_REGISTERED);
+    expect(transferAs({ ...transfer, sender: carol })).toBeErr(ERR_NOT_REGISTERED);
   });
 
   it("rejects a next key that is malformed or the same as the current key", () => {
@@ -550,7 +567,7 @@ describe("transfer-stx", () => {
   });
 
   it("uses up the key without sending anything if the recipient has no vault", () => {
-    expect(transferStx({ ...transfer, recipient: carol })).toBeOk(Cl.bool(false));
+    expect(transferAs({ ...transfer, recipient: carol })).toBeOk(Cl.bool(false));
     expect(stxBalance(alice)).toBeOk(Cl.uint(100));
     expect(stxBalance(carol)).toBeOk(Cl.uint(0));
     expectVault(alice, 1);
@@ -564,22 +581,245 @@ describe("transfer-stx", () => {
     });
 
     register(carol);
-    expect(transferStx({ ...transfer, recipient: carol }, 1)).toBeOk(Cl.bool(true));
+    expect(transferAs({ ...transfer, recipient: carol }, 1)).toBeOk(Cl.bool(true));
     expect(stxBalance(carol)).toBeOk(Cl.uint(40));
   });
 
   it("uses up the key without sending anything if the balance is too low", () => {
-    expect(transferStx({ ...transfer, amount: 101 })).toBeOk(Cl.bool(false));
+    expect(transferAs({ ...transfer, amount: 101 })).toBeOk(Cl.bool(false));
     expect(stxBalance(alice)).toBeOk(Cl.uint(100));
     expect(stxBalance(bob)).toBeOk(Cl.uint(0));
     expectVault(alice, 1);
   });
 
   it("uses up the key if the amount is zero or the recipient is the sender", () => {
-    expect(transferStx({ ...transfer, amount: 0 })).toBeOk(Cl.bool(false));
-    expect(transferStx({ ...transfer, recipient: alice }, 1)).toBeOk(Cl.bool(false));
+    expect(transferAs({ ...transfer, amount: 0 })).toBeOk(Cl.bool(false));
+    expect(transferAs({ ...transfer, recipient: alice }, 1)).toBeOk(Cl.bool(false));
     expect(stxBalance(alice)).toBeOk(Cl.uint(100));
     expectVault(alice, 2);
+  });
+});
+
+describe("transfer-ft", () => {
+  const memo = Cl.some(Cl.bufferFromAscii("invoice 7"));
+  const transfer: Transfer = { asset: "ft", token: ft, amount: 40, sender: alice, recipient: bob, memo };
+
+  beforeEach(() => {
+    register(alice);
+    register(bob);
+    call("deposit-ft", [ft, Cl.uint(100), Cl.principal(alice)], alice);
+  });
+
+  it("moves the balance to the recipient's vault and moves the sender to the next key", () => {
+    expect(transferAs(transfer)).toBeOk(Cl.bool(true));
+    expect(ftBalance(alice)).toBeUint(60);
+    expect(ftBalance(bob)).toBeUint(40);
+    expectVault(alice, 1);
+    expectVault(bob, 0);
+    // The tokens stay where they are
+    expect(held(FT_ASSET, vault)).toBe(100n);
+    expect(printed).toBeTuple({
+      event: Cl.stringAscii("transfer-ft"),
+      sender: Cl.principal(alice),
+      token: ft,
+      amount: Cl.uint(40),
+      recipient: Cl.principal(bob),
+      memo,
+      sent: Cl.bool(true),
+    });
+  });
+
+  it("lets the recipient withdraw what they received with their own key", () => {
+    transferAs(transfer);
+    expect(withdraw(bob, { asset: "ft", token: ft, amount: 40, recipient: carol })).toBeOk(Cl.bool(true));
+    expect(held(FT_ASSET, carol)).toBe(40n);
+    expect(withdraw(alice, { asset: "ft", token: ft, amount: 61, recipient: carol }, 1)).toBeOk(Cl.bool(false));
+  });
+
+  it("adds to what the recipient already has", () => {
+    call("deposit-ft", [ft, Cl.uint(5), Cl.principal(bob)], alice);
+    expect(transferAs(transfer)).toBeOk(Cl.bool(true));
+    expect(ftBalance(bob)).toBeUint(45);
+  });
+
+  it("does not call the token", () => {
+    simnet.callPublicFn("mock-ft", "set-failing", [Cl.bool(true)], deployer);
+    expect(transferAs(transfer)).toBeOk(Cl.bool(true));
+    expect(ftBalance(bob)).toBeUint(40);
+  });
+
+  it("rejects a signature made for a different token, memo or asset", () => {
+    const authorization = authorizeTransfer(transfer);
+    const pqstx: Transfer = { ...transfer, asset: "stx", token: undefined };
+    depositStx(100, alice);
+    expect(submitTransfer(alice, { ...transfer, token: otherFt }, authorization)).toBeErr(ERR_INVALID_SIGNATURE);
+    expect(submitTransfer(alice, { ...transfer, memo: undefined }, authorization)).toBeErr(ERR_INVALID_SIGNATURE);
+    expect(submitTransfer(alice, pqstx, authorization)).toBeErr(ERR_INVALID_SIGNATURE);
+    expect(submitTransfer(alice, transfer, authorizeTransfer(pqstx))).toBeErr(ERR_INVALID_SIGNATURE);
+    expectVault(alice, 0);
+  });
+
+  it("rejects a signature made for a withdrawal, and a withdrawal signed as a transfer", () => {
+    const withdrawal: Withdrawal = { asset: "ft", token: ft, amount: 40, recipient: bob };
+    const plain = { ...transfer, memo: undefined };
+    expect(submitTransfer(alice, plain, authorize(alice, withdrawal))).toBeErr(ERR_INVALID_SIGNATURE);
+    expect(submit(alice, withdrawal, authorizeTransfer(plain))).toBeErr(ERR_INVALID_SIGNATURE);
+  });
+
+  it("rejects a sender who is not the caller, whoever signed", () => {
+    expect(submitTransfer(bob, transfer, authorizeTransfer(transfer))).toBeErr(ERR_NOT_OWNER);
+    expect(submitTransfer(bob, transfer, authorizeTransfer(transfer, 0, bob))).toBeErr(ERR_NOT_OWNER);
+    expect(ftBalance(alice)).toBeUint(100);
+  });
+
+  it("rejects a caller without a vault", () => {
+    expect(transferAs({ ...transfer, sender: carol })).toBeErr(ERR_NOT_REGISTERED);
+  });
+
+  it("keeps each token's balances apart", () => {
+    expect(transferAs({ ...transfer, token: otherFt })).toBeOk(Cl.bool(false));
+    expect(ftBalance(alice)).toBeUint(100);
+    expect(ftBalance(bob, otherFt)).toBeUint(0);
+  });
+
+  it("uses up the key without sending anything if the recipient has no vault", () => {
+    expect(transferAs({ ...transfer, recipient: carol })).toBeOk(Cl.bool(false));
+    expect(ftBalance(alice)).toBeUint(100);
+    expect(ftBalance(carol)).toBeUint(0);
+    expectVault(alice, 1);
+    expect(printed).toBeTuple({
+      event: Cl.stringAscii("transfer-ft"),
+      sender: Cl.principal(alice),
+      token: ft,
+      amount: Cl.uint(40),
+      recipient: Cl.principal(carol),
+      memo,
+      sent: Cl.bool(false),
+    });
+  });
+
+  it("uses up the key without sending anything if the balance is too low", () => {
+    expect(transferAs({ ...transfer, amount: 101 })).toBeOk(Cl.bool(false));
+    expect(transferAs({ ...transfer, amount: 100 }, 1)).toBeOk(Cl.bool(true));
+    expect(ftBalance(alice)).toBeUint(0);
+    expect(ftBalance(bob)).toBeUint(100);
+    expectVault(alice, 2);
+  });
+
+  it("uses up the key if the amount is zero or the recipient is the sender", () => {
+    expect(transferAs({ ...transfer, amount: 0 })).toBeOk(Cl.bool(false));
+    expect(transferAs({ ...transfer, recipient: alice }, 1)).toBeOk(Cl.bool(false));
+    expect(ftBalance(alice)).toBeUint(100);
+    expectVault(alice, 2);
+  });
+
+  it("uses up the key rather than abort if the recipient's balance would overflow", () => {
+    // A token that reports deposits it did not make can record any balance
+    const max = 2n ** 128n - 1n;
+    simnet.callPublicFn("mock-ft", "set-hollow", [Cl.bool(true)], deployer);
+    call("deposit-ft", [ft, Cl.uint(max - 39n), Cl.principal(bob)], bob);
+    expect(transferAs(transfer)).toBeOk(Cl.bool(false));
+    expect(ftBalance(alice)).toBeUint(100);
+    expect(ftBalance(bob)).toBeUint(max - 39n);
+    expectVault(alice, 1);
+    expect(transferAs({ ...transfer, amount: 39 }, 1)).toBeOk(Cl.bool(true));
+    expect(ftBalance(bob)).toBeUint(max);
+  });
+});
+
+describe("transfer-nft", () => {
+  const transfer: Transfer = { asset: "nft", token: nft, amount: 1, sender: alice, recipient: bob };
+  const ownerOnChain = (id: number) => simnet.callReadOnlyFn("mock-nft", "get-owner", [Cl.uint(id)], alice).result;
+
+  beforeEach(() => {
+    register(alice);
+    register(bob);
+    call("deposit-nft", [nft, Cl.uint(1), Cl.principal(alice)], alice);
+  });
+
+  it("moves the NFT to the recipient's vault and moves the sender to the next key", () => {
+    expect(transferAs(transfer)).toBeOk(Cl.bool(true));
+    expect(nftOwner(1)).toBeSome(Cl.principal(bob));
+    expectVault(alice, 1);
+    expectVault(bob, 0);
+    // The NFT stays where it is
+    expect(ownerOnChain(1)).toBeOk(Cl.some(Cl.principal(vault)));
+    expect(printed).toBeTuple({
+      event: Cl.stringAscii("transfer-nft"),
+      sender: Cl.principal(alice),
+      token: nft,
+      id: Cl.uint(1),
+      recipient: Cl.principal(bob),
+      sent: Cl.bool(true),
+    });
+  });
+
+  it("lets the recipient withdraw it with their own key, and no longer the sender", () => {
+    transferAs(transfer);
+    const withdrawal: Withdrawal = { asset: "nft", token: nft, amount: 1, recipient: carol };
+    expect(withdraw(alice, withdrawal, 1)).toBeOk(Cl.bool(false));
+    expect(withdraw(bob, withdrawal)).toBeOk(Cl.bool(true));
+    expect(ownerOnChain(1)).toBeOk(Cl.some(Cl.principal(carol)));
+  });
+
+  it("rejects a signature made for a different ID or recipient, or for a fungible token", () => {
+    register(carol);
+    const authorization = authorizeTransfer(transfer);
+    expect(submitTransfer(alice, { ...transfer, amount: 2 }, authorization)).toBeErr(ERR_INVALID_SIGNATURE);
+    expect(submitTransfer(alice, { ...transfer, recipient: carol }, authorization)).toBeErr(ERR_INVALID_SIGNATURE);
+    expect(submitTransfer(alice, transfer, authorizeTransfer({ ...transfer, asset: "ft" }))).toBeErr(
+      ERR_INVALID_SIGNATURE,
+    );
+    expectVault(alice, 0);
+  });
+
+  it("rejects a signature made for a withdrawal, and a withdrawal signed as a transfer", () => {
+    const withdrawal: Withdrawal = { asset: "nft", token: nft, amount: 1, recipient: bob };
+    expect(submitTransfer(alice, transfer, authorize(alice, withdrawal))).toBeErr(ERR_INVALID_SIGNATURE);
+    expect(submit(alice, withdrawal, authorizeTransfer(transfer))).toBeErr(ERR_INVALID_SIGNATURE);
+  });
+
+  it("rejects a sender who is not the caller, whoever signed", () => {
+    expect(submitTransfer(bob, transfer, authorizeTransfer(transfer))).toBeErr(ERR_NOT_OWNER);
+    expect(submitTransfer(bob, transfer, authorizeTransfer(transfer, 0, bob))).toBeErr(ERR_NOT_OWNER);
+    expect(nftOwner(1)).toBeSome(Cl.principal(alice));
+  });
+
+  it("rejects a caller without a vault", () => {
+    expect(transferAs({ ...transfer, sender: carol })).toBeErr(ERR_NOT_REGISTERED);
+  });
+
+  it("uses up the key without sending anything if the NFT is in someone else's vault", () => {
+    register(carol);
+    expect(transferAs({ ...transfer, sender: bob, recipient: carol })).toBeOk(Cl.bool(false));
+    expect(nftOwner(1)).toBeSome(Cl.principal(alice));
+    expectVault(bob, 1);
+  });
+
+  it("uses up the key without sending anything if the NFT is not in the vault at all", () => {
+    expect(transferAs({ ...transfer, amount: 2 })).toBeOk(Cl.bool(false));
+    expect(nftOwner(2)).toBeNone();
+    expectVault(alice, 1);
+  });
+
+  it("uses up the key without sending anything if the recipient has no vault", () => {
+    expect(transferAs({ ...transfer, recipient: carol })).toBeOk(Cl.bool(false));
+    expect(nftOwner(1)).toBeSome(Cl.principal(alice));
+    expectVault(alice, 1);
+    expect(printed).toBeTuple({
+      event: Cl.stringAscii("transfer-nft"),
+      sender: Cl.principal(alice),
+      token: nft,
+      id: Cl.uint(1),
+      recipient: Cl.principal(carol),
+      sent: Cl.bool(false),
+    });
+  });
+
+  it("uses up the key if the recipient is the sender", () => {
+    expect(transferAs({ ...transfer, recipient: alice })).toBeOk(Cl.bool(false));
+    expect(nftOwner(1)).toBeSome(Cl.principal(alice));
+    expectVault(alice, 1);
   });
 });
 
@@ -629,7 +869,16 @@ describe("transfer-message", () => {
     const { result } = simnet.callReadOnlyFn(
       "pqstx",
       "transfer-message",
-      [Cl.principal(alice), Cl.uint(5), Cl.uint(40), Cl.principal(bob), memo, publicKey(alice, 6)],
+      [
+        Cl.principal(alice),
+        Cl.uint(5),
+        Cl.stringAscii("ft"),
+        Cl.some(ft),
+        Cl.uint(40),
+        Cl.principal(bob),
+        memo,
+        publicKey(alice, 6),
+      ],
       alice,
     );
     const expected = Cl.tuple({
@@ -637,6 +886,8 @@ describe("transfer-message", () => {
       chain: Cl.uint(0x80000000),
       sender: Cl.principal(alice),
       nonce: Cl.uint(5),
+      asset: Cl.stringAscii("ft"),
+      token: Cl.some(ft),
       amount: Cl.uint(40),
       recipient: Cl.principal(bob),
       memo,

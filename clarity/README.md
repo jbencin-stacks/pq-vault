@@ -8,6 +8,7 @@ broken.
 STX in a vault shows up in the owner's wallet as a SIP-10 token named "pqSTX".
 The SIP-10 transfer function **always fails**, since it cannot accept PQ signatures.
 pqSTX moves between vaults with `transfer-stx` instead, which takes one.
+`transfer-ft` and `transfer-nft` do the same for the other assets in a vault.
 
 These contracts have not been audited.
 
@@ -26,9 +27,10 @@ These contracts have not been audited.
 3. **Withdraw.** The owner calls `withdraw-stx`, `withdraw-ft` or
    `withdraw-nft` with a recipient, the vault's next public key and a signature
    made with its current key. The recipient can be any principal.
-4. **Transfer.** The owner calls `transfer-stx` to move pqSTX to another
-   vault, again with the vault's next public key and a signature made with its
-   current key. The STX stay in the contract.
+4. **Transfer.** The owner calls `transfer-stx`, `transfer-ft` or
+   `transfer-nft` to move an asset to another vault, again with the vault's
+   next public key and a signature made with its current key. The asset stays
+   in the contract.
 
 LM-OTS is a one-time signature scheme: once a key has signed two different
 messages, others can forge its signatures. So every withdrawal and transfer
@@ -48,17 +50,7 @@ post-quantum signature.
 
 `transfer-stx` moves pqSTX to another vault. It takes the arguments of
 SIP-010's `transfer`, then the sender's next public key and a signature made
-with their current key:
-
-```clarity
-(transfer-stx amount sender recipient memo next-key sig)
-```
-
-- `sender` must be the caller, or the call fails with `(err u105)`.
-- The recipient must have a vault, so that pqSTX never rests with a principal
-  that has no post-quantum key. If they have none, the transfer returns
-  `(ok false)` and nothing moves.
-- The memo is signed with the rest, and is in the `transfer-stx` event.
+with their current key. See [Transfers between vaults](#transfers-between-vaults).
 
 A withdrawal burns pqSTX from the owner and a transfer sends them. Both count
 as the owner sending pqSTX, so a transaction in deny mode needs a
@@ -66,6 +58,30 @@ post-condition that allows it.
 
 Other tokens and NFTs in a vault have no such token. Read them with
 `get-ft-balance` and `get-nft-owner`.
+
+## Transfers between vaults
+
+Each asset has a transfer that takes the arguments of its standard's
+`transfer`, then the sender's next public key and a signature made with their
+current key. `transfer-ft` and `transfer-nft` also name the token contract:
+
+```clarity
+(transfer-stx amount sender recipient memo next-key sig)
+(transfer-ft token amount sender recipient memo next-key sig)
+(transfer-nft token id sender recipient next-key sig)
+```
+
+- `sender` must be the caller, or the call fails with `(err u105)`.
+- The recipient must have a vault, so that no asset rests with a principal
+  that has no post-quantum key. If they have none, the transfer returns
+  `(ok false)` and nothing moves.
+- A transfer of nothing, or to the sender's own vault, also returns
+  `(ok false)`.
+- The memo is signed with the rest, and is in the event.
+- The asset stays in the contract and only the vault's records change. The
+  token contract is not called, so `token` is a plain principal and a token
+  cannot make a transfer fail or abort. For the same reason these transfers
+  need no post-conditions, except for pqSTX as above.
 
 ## Signatures
 
@@ -109,9 +125,11 @@ other:
 | `chain` | `uint` | The chain ID |
 | `sender` | `principal` | The owner of the vault that sends |
 | `nonce` | `uint` | That vault's nonce, from `get-vault` |
-| `amount` | `uint` | The amount |
+| `asset` | `(string-ascii 3)` | `"stx"`, `"ft"` or `"nft"` |
+| `token` | `(optional principal)` | The token contract, or `none` for pqSTX |
+| `amount` | `uint` | The amount, or the token ID for an NFT |
 | `recipient` | `principal` | The owner of the vault that receives |
-| `memo` | `(optional (buff 34))` | The memo |
+| `memo` | `(optional (buff 34))` | The memo, or `none` for an NFT |
 | `next-key` | `(buff 48)` | The sending vault's next public key |
 
 [`tests/helpers/lmots.ts`](tests/helpers/lmots.ts) is a small signer that
@@ -126,9 +144,9 @@ All of this holds for transfers as it does for withdrawals.
   withdrawal before broadcasting it. If the transaction is dropped, broadcast
   the same one again rather than signing a new one.
 - **A valid signature always uses up the key.** If the vault's balance is too
-  low, the token refuses the transfer or the recipient of a `transfer-stx` has
-  no vault, the call returns `(ok false)`, nothing is sent, and the vault
-  moves to the next key. Check the result rather than assuming that a
+  low, the token refuses the transfer or the recipient of a transfer between
+  vaults has none, the call returns `(ok false)`, nothing is sent, and the
+  vault moves to the next key. Check the result rather than assuming that a
   successful transaction moved funds.
 - **A transaction that aborts does not use up the key, but still publishes the
   signature.** This happens if a post-condition fails, the next key is
@@ -161,10 +179,10 @@ Measured on simnet at epoch 4.0 with Clarity 6:
 
 | Call | Runtime |
 |---|---|
-| `register` | 18,000 |
-| `deposit-stx` | 18,000 |
+| `register` | 21,000 |
+| `deposit-stx` | 21,000 |
 | `withdraw-stx` | 900,000 to 1,000,000 |
-| `transfer-stx` | 850,000 to 1,000,000 |
+| `transfer-stx`, `transfer-ft`, `transfer-nft` | 850,000 to 1,000,000 |
 
 The block limit is 5,000,000,000. A withdrawal transaction is about 1.5 KB,
 most of it the signature.
