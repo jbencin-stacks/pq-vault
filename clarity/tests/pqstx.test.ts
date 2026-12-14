@@ -8,6 +8,7 @@ const ERR_NOT_REGISTERED = Cl.uint(101);
 const ERR_INVALID_KEY = Cl.uint(102);
 const ERR_INVALID_SIGNATURE = Cl.uint(103);
 const ERR_NOT_TRANSFERABLE = Cl.uint(104);
+const ERR_NOT_OWNER = Cl.uint(105);
 
 const accounts = simnet.getAccounts();
 const deployer = simnet.deployer;
@@ -28,6 +29,10 @@ function keyOf(owner: string, n: number) {
 }
 
 const publicKey = (owner: string, n: number) => Cl.buffer(keyOf(owner, n).publicKey());
+
+/** `owner`'s signature with their `n`th key over a message that the vault returned. */
+const sign = (owner: string, n: number, message: ClarityValue) =>
+  Cl.buffer(keyOf(owner, n).sign(Buffer.from(cvToValue(message).slice(2), "hex")));
 
 type Withdrawal = {
   asset: "stx" | "ft" | "nft";
@@ -56,8 +61,30 @@ function authorize(owner: string, withdrawal: Withdrawal, nonce = 0, key = nonce
     ],
     owner,
   );
-  const message = Buffer.from(cvToValue(result).slice(2), "hex");
-  return [publicKey(owner, nextKey), Cl.buffer(keyOf(owner, key).sign(message))];
+  return [publicKey(owner, nextKey), sign(owner, key, result)];
+}
+
+type Transfer = {
+  amount: number;
+  sender: string;
+  recipient: string;
+  memo?: ClarityValue;
+};
+
+/**
+ * The arguments that authorize `transfer` at `nonce`: the next key and the signature.
+ * By default the sender signs.
+ */
+function authorizeTransfer(transfer: Transfer, nonce = 0, signer = transfer.sender) {
+  const { amount, sender, recipient, memo = Cl.none() } = transfer;
+  const nextKey = publicKey(signer, nonce + 1);
+  const { result } = simnet.callReadOnlyFn(
+    "pqstx",
+    "transfer-message",
+    [Cl.principal(sender), Cl.uint(nonce), Cl.uint(amount), Cl.principal(recipient), memo, nextKey],
+    sender,
+  );
+  return [nextKey, sign(signer, nonce, result)];
 }
 
 /** The value printed by the most recent call to the vault. */
@@ -83,6 +110,24 @@ function withdraw(owner: string, withdrawal: Withdrawal, nonce = 0) {
 function submit(sender: string, { asset, token, amount, recipient }: Withdrawal, authorization: ClarityValue[]) {
   const args = [Cl.uint(amount), Cl.principal(recipient), ...authorization];
   return call(`withdraw-${asset}`, token ? [token, ...args] : args, sender);
+}
+
+const transferArgs = ({ amount, sender, recipient, memo = Cl.none() }: Transfer, authorization: ClarityValue[]) => [
+  Cl.uint(amount),
+  Cl.principal(sender),
+  Cl.principal(recipient),
+  memo,
+  ...authorization,
+];
+
+/** Transfer as the sender, signing exactly what is submitted. */
+function transferStx(transfer: Transfer, nonce = 0) {
+  return submitTransfer(transfer.sender, transfer, authorizeTransfer(transfer, nonce));
+}
+
+/** Submit `transfer` as `caller` with the given next key and signature. */
+function submitTransfer(caller: string, transfer: Transfer, authorization: ClarityValue[]) {
+  return call("transfer-stx", transferArgs(transfer, authorization), caller);
 }
 
 const vaultOf = (owner: string) =>
@@ -384,8 +429,162 @@ describe("withdraw-nft", () => {
   });
 });
 
+describe("transfer-stx", () => {
+  const memo = Cl.some(Cl.bufferFromAscii("invoice 7"));
+  const transfer: Transfer = { amount: 40, sender: alice, recipient: bob, memo };
+
+  beforeEach(() => {
+    register(alice);
+    register(bob);
+    depositStx(100, alice);
+  });
+
+  it("moves pqSTX to the recipient's vault and moves the sender to the next key", () => {
+    expect(transferStx(transfer)).toBeOk(Cl.bool(true));
+    expect(stxBalance(alice)).toBeOk(Cl.uint(60));
+    expect(stxBalance(bob)).toBeOk(Cl.uint(40));
+    expectVault(alice, 1);
+    expectVault(bob, 0);
+    // The STX stay where they are
+    expect(held("STX", vault)).toBe(100n);
+    expect(readOnly("get-total-supply")).toBeOk(Cl.uint(100));
+    expect(printed).toBeTuple({
+      event: Cl.stringAscii("transfer-stx"),
+      sender: Cl.principal(alice),
+      amount: Cl.uint(40),
+      recipient: Cl.principal(bob),
+      memo,
+      sent: Cl.bool(true),
+    });
+  });
+
+  it("lets the recipient withdraw what they received with their own key", () => {
+    transferStx(transfer);
+    const before = held("STX", carol);
+    expect(withdraw(bob, { asset: "stx", amount: 40, recipient: carol })).toBeOk(Cl.bool(true));
+    expect(held("STX", carol) - before).toBe(40n);
+    expect(withdraw(alice, { asset: "stx", amount: 61, recipient: carol }, 1)).toBeOk(Cl.bool(false));
+  });
+
+  it("can be repeated with each next key", () => {
+    transferStx(transfer);
+    expect(transferStx({ ...transfer, memo: undefined }, 1)).toBeOk(Cl.bool(true));
+    expect(stxBalance(bob)).toBeOk(Cl.uint(80));
+    expectVault(alice, 2);
+  });
+
+  it("rejects a transfer that was already made", () => {
+    const authorization = authorizeTransfer(transfer);
+    submitTransfer(alice, transfer, authorization);
+    // The next key it names is the current key by now
+    expect(submitTransfer(alice, transfer, authorization)).toBeErr(ERR_INVALID_KEY);
+    expect(stxBalance(bob)).toBeOk(Cl.uint(40));
+  });
+
+  it("rejects an earlier signature even if the vault returns to the key that made it", () => {
+    const first = authorizeTransfer(transfer);
+    submitTransfer(alice, transfer, first);
+    // A withdrawal signed with key 1 that goes back to key 0
+    const withdrawal: Withdrawal = { asset: "stx", amount: 10, recipient: carol };
+    submit(alice, withdrawal, authorize(alice, withdrawal, 1, 1, 0));
+    expect(vaultOf(alice)).toBeSome(Cl.tuple({ key: publicKey(alice, 0), nonce: Cl.uint(2) }));
+    expect(submitTransfer(alice, transfer, first)).toBeErr(ERR_INVALID_SIGNATURE);
+    expect(stxBalance(bob)).toBeOk(Cl.uint(40));
+  });
+
+  it("rejects a signature made for a different amount, recipient, memo or next key", () => {
+    register(carol);
+    const [nextKey, sig] = authorizeTransfer(transfer);
+    const otherMemo = Cl.some(Cl.bufferFromAscii("invoice 8"));
+    expect(submitTransfer(alice, { ...transfer, amount: 41 }, [nextKey, sig])).toBeErr(ERR_INVALID_SIGNATURE);
+    expect(submitTransfer(alice, { ...transfer, recipient: carol }, [nextKey, sig])).toBeErr(ERR_INVALID_SIGNATURE);
+    expect(submitTransfer(alice, { ...transfer, memo: otherMemo }, [nextKey, sig])).toBeErr(ERR_INVALID_SIGNATURE);
+    expect(submitTransfer(alice, { ...transfer, memo: undefined }, [nextKey, sig])).toBeErr(ERR_INVALID_SIGNATURE);
+    expect(submitTransfer(alice, transfer, [publicKey(alice, 2), sig])).toBeErr(ERR_INVALID_SIGNATURE);
+    expectVault(alice, 0);
+  });
+
+  it("rejects a signature made for a withdrawal, and a withdrawal signed as a transfer", () => {
+    const withdrawal: Withdrawal = { asset: "stx", amount: 40, recipient: bob };
+    const plain = { ...transfer, memo: undefined };
+    expect(submitTransfer(alice, plain, authorize(alice, withdrawal))).toBeErr(ERR_INVALID_SIGNATURE);
+    expect(submit(alice, withdrawal, authorizeTransfer(plain))).toBeErr(ERR_INVALID_SIGNATURE);
+    expectVault(alice, 0);
+  });
+
+  it("rejects a sender who is not the caller, whoever signed", () => {
+    expect(submitTransfer(bob, transfer, authorizeTransfer(transfer))).toBeErr(ERR_NOT_OWNER);
+    // Bob's key is the one that his call is checked against
+    expect(submitTransfer(bob, transfer, authorizeTransfer(transfer, 0, bob))).toBeErr(ERR_NOT_OWNER);
+    expect(stxBalance(alice)).toBeOk(Cl.uint(100));
+    expectVault(alice, 0);
+  });
+
+  it("rejects the sender's signature when someone else transfers from their own vault with it", () => {
+    // Carol's vault has the same key as Alice's
+    call("register", [publicKey(alice, 0)], carol);
+    depositStx(100, carol);
+    const authorization = authorizeTransfer(transfer);
+    expect(submitTransfer(carol, { ...transfer, sender: carol }, authorization)).toBeErr(ERR_INVALID_SIGNATURE);
+    expect(stxBalance(carol)).toBeOk(Cl.uint(100));
+  });
+
+  it("rejects the sender's signature when a contract submits it for them", () => {
+    const args = transferArgs(transfer, authorizeTransfer(transfer));
+    expect(simnet.callPublicFn("proxy", "transfer-stx", args, alice).result).toBeErr(ERR_NOT_REGISTERED);
+    // Even if that contract has a vault of its own
+    simnet.callPublicFn("proxy", "register", [publicKey(alice, 0)], alice);
+    expect(simnet.callPublicFn("proxy", "transfer-stx", args, alice).result).toBeErr(ERR_NOT_OWNER);
+    expect(stxBalance(alice)).toBeOk(Cl.uint(100));
+  });
+
+  it("rejects a caller without a vault", () => {
+    expect(transferStx({ ...transfer, sender: carol })).toBeErr(ERR_NOT_REGISTERED);
+  });
+
+  it("rejects a next key that is malformed or the same as the current key", () => {
+    const [, sig] = authorizeTransfer(transfer);
+    const malformed = Cl.buffer(keyOf(alice, 1).publicKey().subarray(0, 47));
+    expect(submitTransfer(alice, transfer, [malformed, sig])).toBeErr(ERR_INVALID_KEY);
+    expect(submitTransfer(alice, transfer, [publicKey(alice, 0), sig])).toBeErr(ERR_INVALID_KEY);
+  });
+
+  it("uses up the key without sending anything if the recipient has no vault", () => {
+    expect(transferStx({ ...transfer, recipient: carol })).toBeOk(Cl.bool(false));
+    expect(stxBalance(alice)).toBeOk(Cl.uint(100));
+    expect(stxBalance(carol)).toBeOk(Cl.uint(0));
+    expectVault(alice, 1);
+    expect(printed).toBeTuple({
+      event: Cl.stringAscii("transfer-stx"),
+      sender: Cl.principal(alice),
+      amount: Cl.uint(40),
+      recipient: Cl.principal(carol),
+      memo,
+      sent: Cl.bool(false),
+    });
+
+    register(carol);
+    expect(transferStx({ ...transfer, recipient: carol }, 1)).toBeOk(Cl.bool(true));
+    expect(stxBalance(carol)).toBeOk(Cl.uint(40));
+  });
+
+  it("uses up the key without sending anything if the balance is too low", () => {
+    expect(transferStx({ ...transfer, amount: 101 })).toBeOk(Cl.bool(false));
+    expect(stxBalance(alice)).toBeOk(Cl.uint(100));
+    expect(stxBalance(bob)).toBeOk(Cl.uint(0));
+    expectVault(alice, 1);
+  });
+
+  it("uses up the key if the amount is zero or the recipient is the sender", () => {
+    expect(transferStx({ ...transfer, amount: 0 })).toBeOk(Cl.bool(false));
+    expect(transferStx({ ...transfer, recipient: alice }, 1)).toBeOk(Cl.bool(false));
+    expect(stxBalance(alice)).toBeOk(Cl.uint(100));
+    expectVault(alice, 2);
+  });
+});
+
 describe("pqSTX", () => {
-  it("cannot be transferred", () => {
+  it("cannot be transferred with the SIP-010 function", () => {
     register(alice);
     depositStx(100, alice);
     const args = [Cl.uint(40), Cl.principal(alice), Cl.principal(bob), Cl.none()];
@@ -418,6 +617,29 @@ describe("withdrawal-message", () => {
       token: Cl.some(ft),
       amount: Cl.uint(40),
       recipient: Cl.principal(carol),
+      "next-key": publicKey(alice, 6),
+    });
+    expect(result).toBeBuff(Buffer.from(Cl.serialize(expected), "hex"));
+  });
+});
+
+describe("transfer-message", () => {
+  it("is the consensus encoding of the transfer, the vault contract and the chain", () => {
+    const memo = Cl.some(Cl.bufferFromAscii("invoice 7"));
+    const { result } = simnet.callReadOnlyFn(
+      "pqstx",
+      "transfer-message",
+      [Cl.principal(alice), Cl.uint(5), Cl.uint(40), Cl.principal(bob), memo, publicKey(alice, 6)],
+      alice,
+    );
+    const expected = Cl.tuple({
+      vault: Cl.principal(vault),
+      chain: Cl.uint(0x80000000),
+      sender: Cl.principal(alice),
+      nonce: Cl.uint(5),
+      amount: Cl.uint(40),
+      recipient: Cl.principal(bob),
+      memo,
       "next-key": publicKey(alice, 6),
     });
     expect(result).toBeBuff(Buffer.from(Cl.serialize(expected), "hex"));

@@ -3,16 +3,18 @@
 ;; ordinary transaction signature.
 ;;
 ;; STX in a vault are represented by the SIP-010 token pqSTX, minted to the
-;; owner on deposit and burned on withdrawal. It cannot be transferred, since a
-;; transfer would move the STX behind it without the one-time signature.
+;; owner on deposit and burned on withdrawal. SIP-010's `transfer` always
+;; fails, since it would move the STX behind the token without the one-time
+;; signature. `transfer-stx` takes one, and moves pqSTX to another vault.
 ;;
 ;; A vault belongs to the principal that registered it and holds one public
-;; key at a time. Every withdrawal is signed with the current key and names
-;; the key that replaces it, so no key signs twice.
+;; key at a time. Every withdrawal, and every transfer to another vault, is
+;; signed with the current key and names the key that replaces it, so no key
+;; signs twice.
 ;;
-;; A withdrawal with a valid signature replaces the key even if the transfer
-;; then fails, because the signature is public from then on and the key must
-;; not sign anything else. Such a withdrawal returns `(ok false)`.
+;; A valid signature replaces the key even if the asset then fails to move,
+;; because the signature is public from then on and the key must not sign
+;; anything else. Such a call returns `(ok false)`.
 ;;
 ;; Withdrawing a token calls its contract as this contract. The allowances
 ;; stop that call from moving any other asset, but not from doing whatever
@@ -32,6 +34,7 @@
 (define-constant ERR_INVALID_KEY (err u102))
 (define-constant ERR_INVALID_SIGNATURE (err u103))
 (define-constant ERR_NOT_TRANSFERABLE (err u104))
+(define-constant ERR_NOT_OWNER (err u105))
 
 (define-fungible-token pqstx)
 
@@ -59,6 +62,16 @@
     {vault: current-contract, chain: chain-id, owner: owner, nonce: nonce, asset: asset,
      token: token, amount: amount, recipient: recipient, next-key: next-key})))
 
+;; The bytes the sender signs to authorize a transfer to another vault. `nonce`
+;; is the current nonce of the sender's vault. The fields differ from a
+;; withdrawal's, so a signature over one never passes for the other.
+(define-read-only (transfer-message
+    (sender principal) (nonce uint) (amount uint) (recipient principal)
+    (memo (optional (buff 34))) (next-key (buff 48)))
+  (unwrap-panic (to-consensus-buff?
+    {vault: current-contract, chain: chain-id, sender: sender, nonce: nonce, amount: amount,
+     recipient: recipient, memo: memo, next-key: next-key})))
+
 ;; SIP-010
 
 ;; #[allow(unnecessary_public)]
@@ -84,7 +97,8 @@
 (define-read-only (get-token-uri)
   (ok none))
 
-;; Open the caller's vault. The key cannot be replaced except by a withdrawal.
+;; Open the caller's vault. The key cannot be replaced except by a withdrawal
+;; or a transfer.
 (define-public (register (key (buff 48)))
   (begin
     (asserts! (contract-call? .lmots is-public-key key) ERR_INVALID_KEY)
@@ -118,21 +132,26 @@
     (print {event: "deposit-nft", owner: owner, token: asset, id: id})
     (ok true)))
 
+;; Check the caller's signature over `message` and replace their key. `vault`
+;; is the caller's vault, and `message` must cover its nonce and `next-key`.
+(define-private (replace-key
+    (vault {key: (buff 48), nonce: uint}) (message (buff 1024)) (next-key (buff 48))
+    (sig (buff 1252)))
+  (let ((key (get key vault)))
+    (asserts! (and (contract-call? .lmots is-public-key next-key) (not (is-eq next-key key)))
+      ERR_INVALID_KEY)
+    (asserts! (contract-call? .lmots verify key message sig) ERR_INVALID_SIGNATURE)
+    (map-set vaults contract-caller {key: next-key, nonce: (+ (get nonce vault) u1)})
+    (ok true)))
+
 ;; Check the caller's signature over a withdrawal and replace their key.
 (define-private (use-key
     (asset (string-ascii 3)) (token (optional principal)) (amount uint) (recipient principal)
     (next-key (buff 48)) (sig (buff 1252)))
-  (let ((vault (unwrap! (map-get? vaults contract-caller) ERR_NOT_REGISTERED))
-        (key (get key vault))
-        (nonce (get nonce vault)))
-    (asserts! (and (contract-call? .lmots is-public-key next-key) (not (is-eq next-key key)))
-      ERR_INVALID_KEY)
-    (asserts!
-      (contract-call? .lmots verify key
-        (withdrawal-message contract-caller nonce asset token amount recipient next-key) sig)
-      ERR_INVALID_SIGNATURE)
-    (map-set vaults contract-caller {key: next-key, nonce: (+ nonce u1)})
-    (ok true)))
+  (let ((vault (unwrap! (map-get? vaults contract-caller) ERR_NOT_REGISTERED)))
+    (replace-key vault
+      (withdrawal-message contract-caller (get nonce vault) asset token amount recipient next-key)
+      next-key sig)))
 
 ;; The withdrawals return `(ok true)` if the asset was sent and `(ok false)`
 ;; if the signature was valid but the caller's balance or the transfer fell
@@ -177,4 +196,24 @@
               (is-ok (contract-call? token transfer id tx-sender recipient))))
             (map-delete nft-owners nft))))
       (print {event: "withdraw-nft", owner: owner, token: asset, id: id, recipient: recipient, sent: sent})
+      (ok sent))))
+
+;; Move pqSTX from the caller's vault to another vault. This is SIP-010's
+;; `transfer` with the next key and the signature that every use of a key
+;; needs. `sender` must be the caller.
+;;
+;; Returns `(ok true)` if the pqSTX moved and `(ok false)` if the signature was
+;; valid but the recipient has no vault or the transfer failed. Either way the
+;; key has been replaced.
+(define-public (transfer-stx
+    (amount uint) (sender principal) (recipient principal) (memo (optional (buff 34)))
+    (next-key (buff 48)) (sig (buff 1252)))
+  (let ((vault (unwrap! (map-get? vaults contract-caller) ERR_NOT_REGISTERED)))
+    (asserts! (is-eq sender contract-caller) ERR_NOT_OWNER)
+    (try! (replace-key vault
+      (transfer-message sender (get nonce vault) amount recipient memo next-key) next-key sig))
+    (let ((sent (and
+            (is-some (map-get? vaults recipient))
+            (is-ok (ft-transfer? pqstx amount sender recipient)))))
+      (print {event: "transfer-stx", sender: sender, amount: amount, recipient: recipient, memo: memo, sent: sent})
       (ok sent))))
