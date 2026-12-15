@@ -41,6 +41,9 @@
 ;; - A key is an LMS public key. Its type sets the height of its tree: 5, 10,
 ;;   15, 20 or 25, for 32 to 33,554,432 signatures. Making a key takes work in
 ;;   proportion to its leaves.
+;; - Use height 5 unless there is a reason not to. The contract takes any of
+;;   the heights, but 5 gives the smallest signature, and a key that runs out
+;;   after 32 signatures keeps the wallet's key replacement in regular use.
 ;; - The vault counts the keys it has replaced in `key-index`, and `leaf` is
 ;;   the first leaf of its key that it still accepts. `get-vault` returns
 ;;   both.

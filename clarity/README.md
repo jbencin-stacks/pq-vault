@@ -38,9 +38,9 @@ These contracts have not been audited.
 An LMS key is the root of a Merkle tree whose leaves are one-time keys. Each
 signature uses one leaf, and once a leaf has signed two different messages,
 others can forge its signatures. So the vault remembers the first leaf that
-has not signed, and accepts that leaf or any after it. A tree of height 10 has
-1,024 leaves, and its last leaf can only sign a message that names the next
-key. See [Keys](#keys).
+has not signed, and accepts that leaf or any after it. A tree of height 5 has
+32 leaves, and its last leaf can only sign a message that names the next key.
+See [Keys](#keys).
 
 There is no admin, no upgrade path and no recovery. If the seed that the keys
 are derived from is lost, so are the vault's contents.
@@ -149,6 +149,13 @@ get its public key, at about 820 hashes for each leaf: under a million hashes
 at height 10, 27 million at height 15, 860 million at height 20 and 27 billion
 at height 25. The contract does not interpret `I`, but each tree needs its
 own.
+
+The wallet chooses the height, and the contract takes any of the five. Height
+5 is the recommended default. It gives the smallest signature, so the
+smallest transaction: about 5% larger than one with the bare one-time
+signature, against 12% at height 10 and 35% at height 25. And a key that runs
+out after 32 signatures means every wallet replaces keys routinely, so that
+path is exercised rather than left for a day that never comes.
 
 The message is the consensus encoding of this tuple, which
 `withdrawal-message` returns:
