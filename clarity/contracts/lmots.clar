@@ -29,18 +29,23 @@
 ;; index that marks the end of a chain. One byte each.
 (define-constant STEPS 0x000102030405060708090a0b0c0d0e0f)
 
+;; One divisor for each byte of `q`, to split off its high digit
+(define-constant SIXTEENS (list
+  u16 u16 u16 u16 u16 u16 u16 u16 u16 u16 u16 u16
+  u16 u16 u16 u16 u16 u16 u16 u16 u16 u16 u16 u16))
+
 ;; SHA-256/192
 (define-private (hash (data (buff 1366)))
   (unwrap-panic (as-max-len? (unwrap-panic (slice? (sha256 data) u0 u24)) u24)))
 
-(define-private (add-digits (byte (buff 1)) (sum uint))
-  (let ((b (buff-to-uint-be byte)))
-    (+ sum (/ b u16) (mod b u16))))
-
 ;; RFC 8554 section 4.4: the sum of `15 - digit` over the 48 digits of `q`,
 ;; shifted left 4 bits and encoded as two bytes.
 (define-private (checksum (q (buff 24)))
-  (let ((sum (* u16 (- u720 (fold add-digits q u0)))))
+  (let ((bytes (map buff-to-uint-be q))
+        ;; A byte is `16 * high + low`, so its two digits add up to
+        ;; `byte - 15 * high`.
+        (digits (- (fold + bytes u0) (* u15 (fold + (map / bytes SIXTEENS) u0))))
+        (sum (* u16 (- u720 digits))))
     ;; A uint's consensus encoding is a type byte and 16 big-endian bytes.
     (unwrap-panic (as-max-len?
       (unwrap-panic (slice? (unwrap-panic (to-consensus-buff? sum)) u15 u17))
