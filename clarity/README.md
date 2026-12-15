@@ -179,8 +179,8 @@ Measured on simnet at epoch 4.0 with Clarity 6:
 
 | Call | Runtime |
 |---|---|
-| `register` | 22,000 |
-| `deposit-stx` | 21,000 |
+| `register` | 24,000 |
+| `deposit-stx` | 22,000 |
 | `withdraw-stx` | 540,000 to 610,000 |
 | `transfer-stx`, `transfer-ft`, `transfer-nft` | 520,000 to 610,000 |
 

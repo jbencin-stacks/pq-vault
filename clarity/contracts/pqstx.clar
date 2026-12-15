@@ -25,6 +25,44 @@
 ;;
 ;; There is no admin and no way to upgrade. A vault whose key is lost cannot
 ;; be recovered.
+;;
+;; # Notes for wallet developers
+;;
+;; The contract takes any well-formed key, so none of this is enforced. But a
+;; wallet that departs from it cannot recover a vault another wallet opened.
+;;
+;; ## Derivation path
+;;
+;; - A vault's keys all come from one seed. The seed is a hash of a secp256k1
+;;   signature of the message `pqSTX`.
+;; - The key that signs it is at `m/5757'/20561'/0'/<account>'/<key_index>'`,
+;;   with all five components hardened.
+;; - `20561` is `0x5051`, ASCII for `PQ`, and scheme `0` is pqSTX. See the
+;;   draft SIP "Post-quantum Stacks [Phase 1]" (stacksgov/sips pull request
+;;   287).
+;; - `account` identifies the user's account. `key_index` selects a signing
+;;   key within it, and so a seed.
+;; - Use this key for nothing else and never export its public key. Whoever
+;;   can turn that public key into the private key can sign `pqSTX` too.
+;;
+;; ## Signature format
+;;
+;; - Hash the 65-byte recoverable signature in VRS order: the recovery ID,
+;;   then `r`, then `s`. SIP-005 gives a transaction signature in this order.
+;; - A signer that returns RSV, the order `secp256k1-recover?` takes, needs
+;;   reordering first.
+;; - `s` must be the lower of its two possible values, as SIP-005 requires.
+;; - A wallet that lowers `s` itself must also flip the low bit of the
+;;   recovery ID.
+;;
+;; ## Determinism
+;;
+;; - The same key and message must give the same signature every time, or the
+;;   seed cannot be derived again and the vault is lost.
+;; - Generate the nonce as in RFC 6979, with no additional entropy.
+;; - The Stacks Ledger app, stacks.js and stacks-core all did so when this was
+;;   written, but no SIP requires it and a verifier cannot check it.
+;; - Before registering a vault, sign twice and compare.
 
 (impl-trait 'SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE.sip-010-trait-ft-standard.sip-010-trait)
 (use-trait ft-trait 'SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE.sip-010-trait-ft-standard.sip-010-trait)
