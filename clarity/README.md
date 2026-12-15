@@ -105,9 +105,8 @@ others forge its signatures. So the vault keeps track of the leaves, in what
 ```
 
 A wallet that has only the seed phrase reads `key-index` and `leaf`, derives
-the key for that index and goes on from that leaf. The notes for wallet
-developers at the top of [`pqstx.clar`](contracts/pqstx.clar) give the
-derivation.
+the key for that index and goes on from that leaf. See
+[Key derivation](#key-derivation).
 
 ## Signatures
 
@@ -177,6 +176,48 @@ of the same name returns:
 - The key index keeps a signature from passing again if a vault ever returns
   to a key it held before.
 
+## Key derivation
+
+The contract takes any well-formed key, but wallets must derive keys the same
+way to recover each other's vaults. The notes for wallet developers at the top
+of [`pqstx.clar`](contracts/pqstx.clar) are the specification, since they stay
+with the deployed contract. In short:
+
+1. Take the secp256k1 key at `m/5757'/20561'/0'/<account>'/<key_index>'`,
+   where `key_index` is the vault's `key-index`.
+2. Sign `pqSTX` with it as a Stacks signed message, with the nonce of RFC 6979
+   and the lower `s`.
+3. Take 40 bytes of SHAKE256 of `r || s || chain || vault || owner`.
+4. The first 24 bytes are the seed of the tree and the last 16 are its `I`,
+   for RFC 8554 appendix A.
+
+The chain ID, the contract and the owner are hashed so that every vault has a
+tree of its own. A tree shared between two vaults, such as one on testnet and
+one on mainnet, would sign a different message for each with the same leaf.
+
+### Test vector
+
+The seed phrase is public. Never use it to secure funds.
+
+| | Value |
+|---|---|
+| Seed phrase | `abandon` eleven times, then `about`, with no passphrase |
+| Path | `m/5757'/20561'/0'/0'/0'` |
+| Private key | `5583e7e00b54e777bd64cc9a8b6ac8f532f93aa912f6306bccc41705628ec042` |
+| Digest of `pqSTX` | `946f3253d6d334b12cf3d3353e7f6e8c288b1bc53e592b8d9643f13d41d696a7` |
+| `r` | `406fbe8c7cf738e2052033ce9e066aaa3808d4a56bf327dfe6a47cbfe1bb71be` |
+| `s` | `15f792999928b1743bda8678a4bb7cee8aa09e67fbdd3b46097654b50159f2eb` |
+| `chain` | `80000000` |
+| `vault` | `ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM.pqstx`, hashed as `061a6d78de7b0625dfbfc16c3a8a5735f6dc3dc3f2ce057071737478` |
+| `owner` | `ST1SJ3DTE5DN7X54YDH5D64R3BCB6A2AG2ZQ8YPD5`, hashed as `051a7321b74e2b6a7e949e6c4ad313035b1665095017` |
+| Seed | `206d371498b743e02e928f358897b2c35d49707e025a7bb7` |
+| `I` | `d3d34e1cffb29f5c1f4400b9016b7f38` |
+| Public key, height 5 | `0000000a00000007d3d34e1cffb29f5c1f4400b9016b7f386a299cd45236dfc9ea9e8bbbdfd0ef2791257912ec6ce4be` |
+| Public key at `key_index` 1 | `0000000a000000071e3321357631c87020ded1ece17d5f4ec426831354928afd60cfc0a39aeae87ac2ce354773925b1a` |
+
+RFC 6979 gives a high `s` for this key, so `s` above is `n - s`. A wallet that
+does not lower `s` gets a different seed.
+
 ## What a wallet must get right
 
 These hold for withdrawals, transfers and `rotate-key` alike.
@@ -223,8 +264,8 @@ Measured on simnet at epoch 4.0 with Clarity 6:
 
 | Call | Runtime |
 |---|---|
-| `register` | 25,000 |
-| `deposit-stx` | 25,000 |
+| `register` | 27,000 |
+| `deposit-stx` | 27,000 |
 | `withdraw-*`, `transfer-*` and `rotate-key`, with a key of height 5 | 540,000 to 660,000 |
 | For each 5 more levels of height | add 15,000 |
 | For naming a next key in a withdrawal or transfer | add 8,000 |
@@ -249,5 +290,7 @@ npm run test:report  # also report coverage and costs
 - The verifiers are tested against the RFC 9858 test vector for
   `LMS_SHA256_M24_H20` with `LMOTS_SHA256_N24_W4` (appendix A.4).
 - [`tests/helpers/lms.ts`](tests/helpers/lms.ts) is a small signer that
-  derives a tree from a seed as in RFC 8554 appendix A. It exists for the
-  tests and is not hardened for use with real funds.
+  derives a tree from a seed as in RFC 8554 appendix A, and
+  [`tests/helpers/derive.ts`](tests/helpers/derive.ts) derives that seed from
+  a seed phrase. They exist for the tests and are not hardened for use with
+  real funds.

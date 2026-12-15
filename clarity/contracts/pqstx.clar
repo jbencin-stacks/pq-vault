@@ -39,14 +39,21 @@
 ;;
 ;; 1. Read `key-index` and `leaf` from `get-vault`. Use 0 for both if the
 ;;    vault is not registered yet.
-;; 2. Sign the message `pqSTX` with the secp256k1 key at
-;;    `m/5757'/20561'/0'/<account>'/<key_index>'`, all components hardened.
-;; 3. Hash the signature. The result is the seed of the key and its leaves.
-;; 4. Sign with `leaf` or a later leaf.
+;; 2. Take the secp256k1 key at `m/5757'/20561'/0'/<account>'/<key_index>'`,
+;;    with all components hardened.
+;; 3. Sign `pqSTX` with it as a Stacks signed message. The digest is SHA-256
+;;    of `\x17Stacks Signed Message:\n`, the byte `0x05` and `pqSTX`.
+;; 4. Take 40 bytes (320 bits) of SHAKE256 of
+;;    `r || s || chain || vault || owner`.
+;; 5. The first 24 bytes are `SEED` and the last 16 are `I`. They give the
+;;    leaves as in RFC 8554 appendix A, where `H` is the first 24 bytes of
+;;    SHA-256:
+;;    `x_q[i] = H(I || u32str(q) || u16str(i) || u8str(0xff) || SEED)`.
+;; 6. Sign with `leaf` or a later leaf.
 ;;
 ;; A wallet that has only the seed phrase recovers a vault the same way.
 ;;
-;; | Component   | Meaning                                              |
+;; | In the path | Meaning                                              |
 ;; |-------------|------------------------------------------------------|
 ;; | `20561`     | `0x5051`, ASCII for `PQ`                             |
 ;; | `0`         | The scheme, pqSTX                                    |
@@ -54,24 +61,54 @@
 ;; | `key_index` | The vault's `key-index`: 0 for the key it registers, |
 ;; |             | 1 for the key that replaces it, and so on            |
 ;;
-;; The path is from the draft SIP "Post-quantum Stacks [Phase 1]"
-;; (stacksgov/sips pull request 287). Use the secp256k1 key for nothing else
-;; and never export its public key: whoever can turn that public key into
-;; the private key can sign `pqSTX` too.
+;; | In the hash | Value                                                |
+;; |-------------|------------------------------------------------------|
+;; | `r || s`    | The signature's 64 bytes, without its recovery ID    |
+;; | `chain`     | The chain ID, as 4 bytes, big-endian                 |
+;; | `vault`     | This contract's principal                            |
+;; | `owner`     | The principal of the vault's owner                   |
+;;
+;; - A principal is hashed as `to-consensus-buff?` encodes it: `0x05`, the
+;;   version byte and the 20-byte hash. A contract has `0x06` in place of
+;;   `0x05`, and then one byte for the length of its name and the name.
+;; - The chain, contract and owner give every vault a tree of its own.
+;;   Without them one leaf would sign a different message for each vault.
+;; - Treat the signature as a seed. It gives the tree of every vault that
+;;   uses its path, on every chain.
+;; - Use the secp256k1 key for nothing else and never export its public key:
+;;   whoever can turn that public key into the private key can sign `pqSTX`
+;;   too.
+;; - The path is from the draft SIP "Post-quantum Stacks [Phase 1]"
+;;   (stacksgov/sips pull request 287).
 ;;
 ;; ## The secp256k1 signature
 ;;
-;; - Hash the 65 bytes in VRS order: the recovery ID, then `r`, then `s`.
-;;   SIP-005 uses this order, but `secp256k1-recover?` takes RSV.
-;; - `s` must be the lower of its two possible values, as SIP-005 requires. A
-;;   wallet that lowers `s` itself must also flip the low bit of the recovery
-;;   ID.
+;; - `s` must be the lower of its two possible values, as SIP-005 requires.
+;;   If it is more than half the curve's order `n`, use `n - s`.
+;; - The recovery ID is not hashed. Signers put it before `r` or after `s`.
 ;; - The signature must come out the same every time, or the seed cannot be
 ;;   derived again and the vault is lost. Generate the nonce as in RFC 6979,
 ;;   with no additional entropy.
 ;; - No SIP requires that and a verifier cannot check it, though the Stacks
 ;;   Ledger app, stacks.js and stacks-core did so when this was written.
 ;;   Before registering a vault, sign twice and compare.
+;;
+;; ## Test vector
+;;
+;; The seed phrase is public. Never use it to secure funds.
+;;
+;; - Seed phrase: `abandon` eleven times, then `about`, with no passphrase
+;; - `account` and `key_index`: 0
+;; - `chain`: `0x80000000`
+;; - `vault`: `ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM.pqstx`
+;; - `owner`: `ST1SJ3DTE5DN7X54YDH5D64R3BCB6A2AG2ZQ8YPD5`
+;; - `r`: `406fbe8c7cf738e2052033ce9e066aaa3808d4a56bf327dfe6a47cbfe1bb71be`
+;; - `s`: `15f792999928b1743bda8678a4bb7cee8aa09e67fbdd3b46097654b50159f2eb`,
+;;   which is `n - s` of what RFC 6979 gives
+;; - `SEED`: `206d371498b743e02e928f358897b2c35d49707e025a7bb7`
+;; - `I`: `d3d34e1cffb29f5c1f4400b9016b7f38`
+;; - Root of the tree of height 5:
+;;   `6a299cd45236dfc9ea9e8bbbdfd0ef2791257912ec6ce4be`
 
 (impl-trait 'SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE.sip-010-trait-ft-standard.sip-010-trait)
 (use-trait ft-trait 'SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE.sip-010-trait-ft-standard.sip-010-trait)
