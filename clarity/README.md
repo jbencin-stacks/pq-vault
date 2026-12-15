@@ -91,12 +91,15 @@ others forge its signatures. So the vault keeps track of the leaves, in what
 | `key-index` | How many keys the vault has replaced: 0 for the key it was registered with |
 | `leaf` | The first leaf of `key` that the vault still accepts |
 
+A signature is made with leaf `q` of a key of height `h`, and may name a next
+key:
+
 | Signature | What the vault does |
 |---|---|
-| From `leaf` or a later leaf | Accepts it and sets `leaf` to the one after. Leaves that are skipped are lost |
-| From an earlier leaf | Fails with `(err u106)` |
-| Names a next key | Moves to that key at leaf 0 and adds one to `key-index`. The new key can have a different height |
-| From the last leaf, with no next key | Fails with `(err u107)`, so that a vault never has a key with no leaves left |
+| `q < leaf` | Fails with `(err u106)` |
+| `q >= leaf`, no next key | Sets `leaf` to `q + 1`. Leaves that are skipped are lost |
+| `q >= leaf`, with a next key | Sets `key` to the next key, `key-index` to `key-index + 1` and `leaf` to `0`. The next key can have a different height |
+| `q = 2^h - 1`, no next key | Fails with `(err u107)`, so that a vault never has a key with no leaves left |
 
 `rotate-key` replaces the key without moving an asset:
 
@@ -152,7 +155,13 @@ replacement in regular use.
 ### Messages
 
 Each call signs the consensus encoding of a tuple, which a read-only function
-of the same name returns:
+returns:
+
+```clarity
+(withdrawal-message owner key-index asset token amount recipient next-key)
+(transfer-message sender key-index asset token amount recipient memo next-key)
+(rotation-message owner key-index next-key)
+```
 
 | Field | Type | `withdrawal-message` | `transfer-message` | `rotation-message` | Value |
 |---|---|:-:|:-:|:-:|---|
@@ -185,9 +194,11 @@ with the deployed contract. In short:
 
 1. Take the secp256k1 key at `m/5757'/20561'/0'/<account>'/<key_index>'`,
    where `key_index` is the vault's `key-index`.
-2. Sign `pqSTX` with it as a Stacks signed message, with the nonce of RFC 6979
-   and the lower `s`.
-3. Take 40 bytes of SHAKE256 of `r || s || chain || vault || owner`.
+2. Sign `pqSTX` with it as a text message, with the nonce of RFC 6979 and the
+   lower `s`. The digest is
+   `SHA256("\x17Stacks Signed Message:\n" || 0x05 || "pqSTX")`.
+3. Hash with `SHAKE256(r || s || chain || vault || owner, 320)`, for 40 bytes
+   of output.
 4. The first 24 bytes are the seed of the tree and the last 16 are its `I`,
    for RFC 8554 appendix A.
 
@@ -216,7 +227,7 @@ The seed phrase is public. Never use it to secure funds.
 | Public key at `key_index` 1 | `0000000a000000071e3321357631c87020ded1ece17d5f4ec426831354928afd60cfc0a39aeae87ac2ce354773925b1a` |
 
 RFC 6979 gives a high `s` for this key, so `s` above is `n - s`. A wallet that
-does not lower `s` gets a different seed.
+skips `s = min(s, n - s)` gets a different seed.
 
 ## What a wallet must get right
 

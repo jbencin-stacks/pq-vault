@@ -5,8 +5,8 @@
 ;; - A vault belongs to the principal that registered it and holds one key at
 ;;   a time: the root of a tree whose leaves are one-time keys.
 ;; - Each withdrawal, transfer to another vault and `rotate-key` is signed
-;;   with a leaf. The vault takes a leaf at most once: the first one it still
-;;   accepts, or any after it.
+;;   with a leaf. The vault stores `leaf`, the first leaf it still accepts.
+;;   It takes leaf `q` if `q >= leaf`, then sets `leaf` to `q + 1`.
 ;; - A signature may name a key that replaces the vault's key, and one made
 ;;   with the key's last leaf must.
 ;; - A valid signature uses up its leaf even if the asset then fails to move,
@@ -26,8 +26,8 @@
 ;;
 ;; ## Choosing and replacing keys
 ;;
-;; - A key is an LMS public key. Its type sets the height of its tree: 5, 10,
-;;   15, 20 or 25, for 32 to 33,554,432 signatures.
+;; - A key is an LMS public key. Its type sets the height `h` of its tree:
+;;   5, 10, 15, 20 or 25, for `2^h` signatures, from 32 to 33,554,432.
 ;; - Use height 5 unless there is a reason not to. It gives the smallest
 ;;   signature, and a key that runs out after 32 signatures keeps the
 ;;   wallet's key replacement in regular use.
@@ -41,10 +41,12 @@
 ;;    vault is not registered yet.
 ;; 2. Take the secp256k1 key at `m/5757'/20561'/0'/<account>'/<key_index>'`,
 ;;    with all components hardened.
-;; 3. Sign `pqSTX` with it as a Stacks signed message. The digest is SHA-256
-;;    of `\x17Stacks Signed Message:\n`, the byte `0x05` and `pqSTX`.
-;; 4. Take 40 bytes (320 bits) of SHAKE256 of
-;;    `r || s || chain || vault || owner`.
+;; 3. Sign `pqSTX` with it as a text message, the way stacks.js and the
+;;    Stacks Ledger app sign text. They hash a fixed prefix and the length
+;;    of the text before the text itself, so the digest is
+;;    `SHA256("\x17Stacks Signed Message:\n" || 0x05 || "pqSTX")`.
+;; 4. Hash with `SHAKE256(r || s || chain || vault || owner, 320)`. The
+;;    length is in bits, as in FIPS 202, so the output is 40 bytes.
 ;; 5. The first 24 bytes are `SEED` and the last 16 are `I`. They give the
 ;;    leaves as in RFC 8554 appendix A, where `H` is the first 24 bytes of
 ;;    SHA-256:
@@ -83,8 +85,8 @@
 ;;
 ;; ## The secp256k1 signature
 ;;
-;; - `s` must be the lower of its two possible values, as SIP-005 requires.
-;;   If it is more than half the curve's order `n`, use `n - s`.
+;; - `s` must be the lower of its two possible values, as SIP-005 requires:
+;;   `s = min(s, n - s)`, where `n` is the curve's order.
 ;; - The recovery ID is not hashed. Signers put it before `r` or after `s`.
 ;; - The signature must come out the same every time, or the seed cannot be
 ;;   derived again and the vault is lost. Generate the nonce as in RFC 6979,
