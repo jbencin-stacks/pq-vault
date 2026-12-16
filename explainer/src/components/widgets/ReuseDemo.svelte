@@ -88,8 +88,10 @@
   </div>
   <figcaption>
     {#if rows.length === 1}
-      With one signature, the only hash that fits is the one that was signed. Finding a second message with that hash
-      takes about 2<sup>192</sup> tries, which is the full strength of the hash.
+      The grey cells are open to anyone, but no other hash can use them. A hash that differs from the signed one needs
+      some digit to be lower than the one signed, either in the message or in the checksum. So a forger needs a
+      different message with exactly the same hash. That takes about 2<sup>192</sup> tries, the same as with no
+      signature at all.
     {:else}
       A forged message needs every digit of its hash to land at or above the lowest revealed position on its chain. The
       forger keeps changing the randomizer until one does.
