@@ -11,46 +11,10 @@ import Chapter from "../../layouts/Chapter.astro";
 >
   <h2>The threat</h2>
   <p>
-    An account on Stacks is controlled by an ECDSA key on secp256k1, a 256-bit elliptic curve. So are accounts on
-    Bitcoin, Ethereum and many other chains. ECDSA on a 256-bit curve is no longer considered safe to build on, for
-    two reasons:
+    Every Stacks account is controlled by an ECDSA key, and ECDSA can no longer be relied on. The
+    <a href={url("/") + "#why"}>home page</a> sets out why.
   </p>
-  <div class="table-scroll">
-    <table>
-      <thead>
-        <tr><th>Threat</th><th>Where it stands</th></tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>Quantum computers</td>
-          <td>
-            Shor's algorithm works out an ECDSA private key from its public key. No machine large enough to run it
-            exists yet. <a href="https://doi.org/10.6028/NIST.IR.8547">NIST</a> deprecates ECDSA at every key size after 2030 and disallows it after
-            2035
-          </td>
-        </tr>
-        <tr>
-          <td>Ordinary computers</td>
-          <td>
-            In December 2026, <a href="https://www.anthropic.com/news/joint-statement-cryptography">Anthropic and OpenAI said</a> that their researchers, testing
-            unreleased models, had found weaknesses in "some of the cryptography that protects the internet". They have
-            not published the methods or named the algorithms. Press reports say the findings concern elliptic curves,
-            and the NSA now tells operators to look for any curve other than P-384 or P-521, which leaves out every
-            256-bit curve
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-  <p>
-    The best attacks on ordinary computers are not public, so nobody outside those labs knows how practical they are.
-    The ones that have been published are not practical against a 256-bit curve. The labs say their findings are not an
-    immediate threat, and that they do not affect post-quantum schemes.
-  </p>
-  <p>
-    Both threats work from the public key, and an account's public key is on the chain as soon as it has sent a
-    transaction. The vault is built for this picture of the attacker:
-  </p>
+  <p>The vault is built for this picture of the attacker:</p>
   <div class="table-scroll">
     <table>
       <thead>
