@@ -10,7 +10,6 @@
 
   const tree = demoTree();
   const root = tree.root;
-  const publicKey = toHex(tree.publicKey());
   const nodes = Array.from({ length: 2 * tree.leaves - 1 }, (_, n) => n + 1);
 
   const sig = $derived(tree.sign(q, utf8(signed)));
@@ -143,7 +142,6 @@
       A different message gives a different one-time public key, so every node on the way up changes and the root does
       not match.
     {/if}
-    The full public key is <span class="hex">{publicKey}</span>: two type codes, the tree's identifier and the root.
   </figcaption>
 </figure>
 

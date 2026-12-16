@@ -1,0 +1,94 @@
+---
+// The four fields of an LMS public key, with the demo key's own bytes.
+import { demoTree } from "../lib/demo.ts";
+import { toHex } from "../lib/lms.ts";
+
+const key = demoTree().publicKey();
+const fields = [
+  { name: "Tree type", from: 0, to: 4, note: "Height 5, 24-byte hashes", width: 1.3 },
+  { name: "One-time type", from: 4, to: 8, note: "51 chains of 15 steps", width: 1.3 },
+  { name: "Identifier I", from: 8, to: 24, note: "Names this tree, and goes into every hash", width: 2.3 },
+  { name: "Root", from: 24, to: 48, note: "Node 1, the hash at the top of the tree", width: 3.1, root: true },
+];
+---
+
+<figure class="widget" id="public-key">
+  <div class="widget-title">
+    <strong>The 48 bytes of a public key</strong>
+    <span>The demo key, in the order the bytes are written</span>
+  </div>
+  <div class="strip">
+    {
+      fields.map((field) => (
+        <div class:list={["part", { root: field.root }]} style={`flex-grow: ${field.width}`}>
+          <b>{field.name}</b>
+          <span class="size">{field.to - field.from} bytes</span>
+          <span class="value">{toHex(key.subarray(field.from, field.to))}</span>
+          <span class="note">{field.note}</span>
+        </div>
+      ))
+    }
+  </div>
+  <figcaption>
+    All four fields are public. The first three say which tree this is and how it was built. The root is the only one
+    that depends on the one-time keys.
+  </figcaption>
+</figure>
+
+<style>
+  .strip {
+    display: flex;
+    border: 1.5px solid var(--public);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .part {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+    padding: 0.6rem 0.75rem 0.7rem;
+  }
+
+  .part + .part {
+    border-left: 1px solid var(--public);
+  }
+
+  .part.root {
+    background: var(--public-soft);
+  }
+
+  b {
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--public);
+  }
+
+  .size,
+  .note {
+    font-size: 0.78rem;
+    line-height: 1.35;
+    color: var(--muted);
+  }
+
+  .value {
+    margin: 0.25rem 0;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 40rem) {
+    .strip {
+      flex-direction: column;
+    }
+
+    .part + .part {
+      border-left: none;
+      border-top: 1px solid var(--public);
+    }
+  }
+</style>

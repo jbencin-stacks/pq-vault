@@ -1,4 +1,5 @@
 ---
+import PublicKeyMap from "../../components/PublicKeyMap.astro";
 import MerkleTree from "../../components/widgets/MerkleTree.svelte";
 import SignatureMap from "../../components/widgets/SignatureMap.svelte";
 import { url } from "../../data/nav";
@@ -22,10 +23,9 @@ import Chapter from "../../layouts/Chapter.astro";
     </li>
     <li>Hash each one-time public key. These 32 hashes are the leaves of the tree.</li>
     <li>Hash the leaves in pairs, then those results in pairs, until one hash is left: the root.</li>
-    <li>
-      Publish the root, with the tree's identifier and two type codes in front of it. Those 48 bytes are the public key.
-    </li>
+    <li>Publish the root, with three short fields in front of it. Together they are the public key.</li>
   </ol>
+  <PublicKeyMap />
   <p>
     This is the set of keys that the <a href={url("/lms/one-time-signatures/")}>last chapter</a> left open. Its
     identifier <code>I</code> is the tree's identifier, and a key's number <code>q</code> is the number of its leaf.
@@ -42,7 +42,9 @@ import Chapter from "../../layouts/Chapter.astro";
   <MerkleTree client:load />
 
   <h2>What the verifier does</h2>
-  <p>The verifier has the public key, the message and the signature, and nothing else.</p>
+  <p>
+    The verifier has the message, the signature and the <a href="#public-key">public key</a>, and nothing else.
+  </p>
   <ol>
     <li>
       Check the signature's shape: its length and type codes fit the public key, and its leaf number is one the tree
