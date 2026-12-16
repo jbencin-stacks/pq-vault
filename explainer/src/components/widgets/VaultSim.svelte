@@ -115,8 +115,9 @@
     {/each}
   </ol>
   <figcaption>
-    Try a leaf that was already signed, skip ahead, or use leaf 31 without naming a next key. A real wallet never signs
-    two messages with one leaf. The vault refuses a second one anyway.
+    Try a leaf that has already signed, skip ahead, or use leaf 31 without naming a next key. A real wallet never
+    signs two messages with one leaf. Once the vault has accepted a signature from a leaf, it refuses any other from
+    that leaf.
   </figcaption>
 </figure>
 

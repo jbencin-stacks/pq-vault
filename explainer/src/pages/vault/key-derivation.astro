@@ -11,6 +11,8 @@ const tuple = `{
   owner: owner        ;; principal: the vault's owner
 }`;
 
+const digest = String.raw`SHA256("\x17Stacks Signed Message:\n" || 0x05 || "pqSTX")`;
+
 const path = [
   { part: "m", means: "The seed phrase" },
   { part: "5757'", means: "Stacks" },
@@ -33,7 +35,10 @@ const path = [
   <DerivationFlow />
 
   <h2>The path</h2>
-  <p>The secp256k1 key in step 2 sits at its own BIP-32 path, with every component hardened:</p>
+  <p>
+    BIP-32 is the standard that wallets use to derive many keys from one seed phrase. A path says which key: each
+    component picks one child of the key before it. The secp256k1 key in step 2 sits at a path of its own:
+  </p>
   <div class="path wide" role="img" aria-label="m / 5757' / 20561' / 0' / account' / key_index'">
     {
       path.map((p) => (
@@ -46,6 +51,10 @@ const path = [
   </div>
   <ul>
     <li>
+      Every component is <em>hardened</em>, which the <code>'</code> marks. A hardened key cannot be derived from its
+      parent's public key, only from the parent's private key.
+    </li>
+    <li>
       <code>key_index</code> is 0 for the key a vault registers with, 1 for the key that replaces it, and so on. Each
       key of a vault comes from a different secp256k1 key.
     </li>
@@ -54,7 +63,9 @@ const path = [
 
   <h2>What is hashed</h2>
   <p>
-    Step 4 hashes the Clarity serialization of this tuple, which is what <code>to-consensus-buff?</code> returns:
+    Step 4 hashes the Clarity serialization of this tuple, which is what <code>to-consensus-buff?</code> returns. The
+    hash is SHAKE256, a member of the SHA-3 family that gives as many bytes of output as it is asked for. Here that is
+    40:
   </p>
   <Code code={tuple} lang="clarity" themes={{ light: "github-light", dark: "github-dark" }} />
   <p>
@@ -69,6 +80,12 @@ const path = [
     The whole tree comes from the secp256k1 signature in step 3. If the wallet ever produces a different signature of
     <code>pqSTX</code> with the same key, it derives a different tree and cannot sign for the vault.
   </p>
+  <p>
+    The text is signed the way stacks.js and the Stacks Ledger app sign any text message. They hash a fixed prefix and
+    the length of the text before the text itself, so what the key signs is this digest:
+  </p>
+  <Code code={digest} lang="text" themes={{ light: "github-light", dark: "github-dark" }} />
+  <p>Three things about the signature have to be pinned down:</p>
   <div class="table-scroll">
     <table>
       <thead>
@@ -76,36 +93,44 @@ const path = [
       </thead>
       <tbody>
         <tr>
-          <td>Generate the nonce as in RFC 6979, with no added entropy</td>
-          <td>Otherwise each signature of the same text is different</td>
+          <td>Compute the nonce as in RFC 6979, with no added entropy</td>
+          <td>
+            Every ECDSA signature uses a secret number, the nonce. A random nonce gives a different signature of the same
+            text each time. RFC 6979 computes it from the key and the message
+          </td>
         </tr>
         <tr>
           <td>Use the lower of the two possible values of <code>s</code></td>
           <td>Both are valid signatures, and wallets must agree on one. SIP-005 requires the lower</td>
         </tr>
         <tr>
-          <td>Leave out the recovery ID</td>
+          <td>Leave out the recovery ID, a byte that signers add to help work out the public key</td>
           <td>Signers disagree on where to put it</td>
         </tr>
       </tbody>
     </table>
   </div>
   <p>
-    No SIP requires a deterministic nonce and a verifier cannot check for one. Before registering a vault, a wallet
-    should sign twice and compare.
+    No SIP requires a deterministic nonce and a verifier cannot check for one, though the Stacks Ledger app, stacks.js
+    and stacks-core all produced one when the contract was written. Before registering a vault, a wallet should sign
+    twice and compare.
   </p>
 
   <h2>Recovering a vault</h2>
   <p>A wallet that has only the seed phrase gets back to where it was in four steps:</p>
   <ol>
-    <li>Call <code>get-vault</code> for the owner. It returns <code>key-index</code> and <code>leaf</code>.</li>
+    <li>
+      Call <code>get-vault</code> for the owner. It returns <code>key-index</code> and <code>leaf</code>. If there is no
+      vault yet, both are 0.
+    </li>
     <li>Derive the tree for that <code>key-index</code>, as above.</li>
     <li>Check that its public key is the vault's <code>key</code>.</li>
     <li>Sign with <code>leaf</code> or a later leaf.</li>
   </ol>
   <p>
-    The chain holds everything else the wallet needs to know. This is why the vault
-    <a href={url("/vault/leaves/")}>keeps the leaf count</a> and does not leave it to the wallet.
+    This is why the vault <a href={url("/vault/leaves/")}>keeps the leaf count</a> and does not leave it to the wallet.
+    One thing is missing from the count: a leaf that signed in a transaction that aborted, or that is still pending. A
+    wallet that cannot rule that out should skip ahead, which is what spare leaves are for.
   </p>
 
   <h2>Keep the public key private</h2>

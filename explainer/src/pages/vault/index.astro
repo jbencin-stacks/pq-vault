@@ -15,11 +15,27 @@ import Chapter from "../../layouts/Chapter.astro";
     from its public key, and the public key is on the chain as soon as the account has sent a transaction.
   </p>
   <p>The vault is built for this picture of the attacker:</p>
-  <ul>
-    <li>They <strong>can</strong> turn a secp256k1 public key into its private key.</li>
-    <li>Doing so is <strong>expensive</strong>. It takes a rare machine, not a graphics card.</li>
-    <li>They <strong>cannot</strong> reverse a hash function.</li>
-  </ul>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>The attacker</th><th>So the vault</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Can</strong> turn a secp256k1 public key into its private key</td>
+          <td>Does not rely on the account's key alone</td>
+        </tr>
+        <tr>
+          <td>Pays <strong>a lot</strong> for each key they break. It takes a rare machine, not a graphics card</td>
+          <td>Still asks for the account's signature, which keeps out everyone without such a machine</td>
+        </tr>
+        <tr>
+          <td><strong>Cannot</strong> reverse a hash function</td>
+          <td>Adds a signature that is built only from a hash function</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
   <p>
     Stacks has no post-quantum accounts yet. Until it does, the vault is a place to keep assets that a broken account
     key cannot reach.
@@ -29,14 +45,16 @@ import Chapter from "../../layouts/Chapter.astro";
   <p>
     Every call that takes an asset out of a vault, or changes its key, is checked twice. Stacks checks the transaction's
     secp256k1 signature as it always does. Then the contract checks an LMS signature that the wallet passed in as an
-    argument.
+    argument. LMS is a signature scheme built only from a hash function, and
+    <a href={url("/lms/")}>How LMS works</a> explains it.
   </p>
   <TwoLocks client:load />
   <p>The vault keeps the ordinary signature, and does not replace it, for two reasons:</p>
   <ul>
     <li>
-      <strong>A hardware wallet still approves every withdrawal.</strong> The LMS seed lives in wallet software, which is
-      easier to steal from than a hardware device. On its own, a stolen seed opens nothing.
+      <strong>A hardware wallet still approves every withdrawal</strong>, if the account uses one. Wallet software
+      makes the LMS signatures, so it holds the LMS seed: the secret that a vault's LMS keys are made from. Software is
+      easier to steal from than a hardware device, but on its own a stolen seed opens nothing.
     </li>
     <li>
       <strong>Neither scheme has to be perfect.</strong> If a flaw turns up in the LMS code, an attacker still has to
@@ -86,6 +104,7 @@ import Chapter from "../../layouts/Chapter.astro";
     </table>
   </div>
   <ul>
+    <li>A <em>principal</em> is a Stacks address: an account or a contract.</li>
     <li>A vault belongs to the principal that registered it, and each principal has at most one.</li>
     <li>A transfer works only if the recipient has a vault, so no asset comes to rest without a post-quantum key.</li>
     <li>A withdrawal can go to any principal, including a native post-quantum account once Stacks has them.</li>
@@ -93,7 +112,8 @@ import Chapter from "../../layouts/Chapter.astro";
 
   <h2>STX in a vault is pqSTX</h2>
   <p>
-    The contract is also a SIP-010 token. <code>deposit-stx</code> mints one pqSTX for each STX, and
+    The contract is also a token under SIP-010, the Stacks standard for fungible tokens.
+    <code>deposit-stx</code> mints one pqSTX for each STX, and
     <code>withdraw-stx</code> burns them, so a wallet shows the vault's STX as a pqSTX balance.
   </p>
   <ul>

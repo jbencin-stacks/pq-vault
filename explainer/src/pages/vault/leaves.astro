@@ -18,14 +18,17 @@ import Chapter from "../../layouts/Chapter.astro";
     <li>A leaf that signs two different messages lets other people forge its signatures.</li>
   </ul>
   <p>
-    So next to the key, the vault stores the first leaf it will still accept. Every signature has to use that leaf or a
-    later one, and moves the count past itself.
+    So next to the key, the vault stores <code>leaf</code>: the first leaf it will still accept. Every signature has to
+    use that leaf or a later one, and moves the count past itself. The vault also stores <code>key-index</code>, the
+    number of keys it has replaced.
   </p>
   <VaultSim client:load />
 
   <h2>The rules</h2>
   <p>
-    A signature is made with leaf <code>q</code> of a key of height <code>h</code>, and may name a next key.
+    A signature is made with leaf <code>q</code> of a key of height <code>h</code>, and may name a next key. Leaves are
+    numbered from 0, so the last is <code>2^h - 1</code>, which is 31 at height 5. <code>leaf</code> is the number the
+    vault stores.
   </p>
   <div class="table-scroll">
     <table>
@@ -48,12 +51,20 @@ import Chapter from "../../layouts/Chapter.astro";
           </td>
         </tr>
         <tr>
-          <td><code>q</code> is the last leaf, no next key</td>
+          <td><code>q = 2^h - 1</code>, no next key</td>
           <td>Fails with <code>(err u107)</code></td>
         </tr>
       </tbody>
     </table>
   </div>
+  <p>Two checks come before these rules:</p>
+  <ul>
+    <li>
+      A next key must be a well-formed LMS public key, and not the key the vault already has. If it is not, the call
+      fails with <code>(err u102)</code>.
+    </li>
+    <li>The signature must be valid for the vault's key. If it is not, the call fails with <code>(err u103)</code>.</li>
+  </ul>
 
   <h2>Why the rules are this way</h2>
   <h3>The count only moves forward</h3>
@@ -62,10 +73,18 @@ import Chapter from "../../layouts/Chapter.astro";
     is cheaper to store, and it means a signature the vault has accepted can never pass again.
   </p>
   <h3>Skipping ahead is allowed</h3>
+  <p>The vault counts only the signatures it has accepted. A leaf can have signed without being one of them:</p>
+  <ul>
+    <li>
+      <strong>The transaction aborted.</strong> A failed post-condition does this, for example. An aborted transaction
+      changes nothing in the vault, so <code>leaf</code> stays where it was. But the signature was broadcast, and its
+      leaf has signed.
+    </li>
+    <li><strong>The transaction is still pending.</strong> The vault has not seen it yet.</li>
+  </ul>
   <p>
-    A wallet is not always sure whether a leaf has signed. A transaction may have aborted after its signature was
-    broadcast, or an earlier one may still be pending. In both cases the safe move is to use a later leaf, and the vault
-    accepts it.
+    In both cases the safe move is to sign with a later leaf, and the vault accepts it. Sending the very same
+    transaction again is safe too, because the leaf signs the same message.
   </p>
   <h3>A valid signature uses its leaf even if nothing moves</h3>
   <p>
@@ -91,18 +110,24 @@ import Chapter from "../../layouts/Chapter.astro";
   <div class="table-scroll">
     <table>
       <thead>
-        <tr><th>Height</th><th class="num">Signatures per key</th><th>Good for</th></tr>
+        <tr>
+          <th>Height</th><th class="num">Signatures per key</th><th class="num">Signature bytes</th><th>Good for</th>
+        </tr>
       </thead>
       <tbody>
         <tr>
           <td>5, the recommended default</td>
           <td class="num">32</td>
+          <td class="num">1,380</td>
           <td>The smallest signature. Keys run out often, which keeps key replacement in regular use</td>
         </tr>
         <tr>
-          <td>10 to 25</td>
+          <td>10, 15, 20 or 25</td>
           <td class="num">1,024 to 33,554,432</td>
-          <td>Vaults that sign often. The key takes much longer to make</td>
+          <td class="num">1,500 to 1,860</td>
+          <td>
+            Vaults that sign often. The key takes <a href={url("/lms/merkle-tree/")}>much longer to make</a>
+          </td>
         </tr>
       </tbody>
     </table>
@@ -113,6 +138,10 @@ import Chapter from "../../layouts/Chapter.astro";
     <li>
       <strong>Never sign two different messages with one leaf.</strong> Record a leaf as used before its signature
       leaves the device. If in doubt, skip it.
+    </li>
+    <li>
+      <strong>Treat the leaf of an aborted transaction as used.</strong> Its signature is public, even though the
+      vault's count did not move.
     </li>
     <li>
       <strong>Replace the key early</strong>, while 5 to 10 leaves are left. After the last leaf there is nothing to
@@ -127,4 +156,5 @@ import Chapter from "../../layouts/Chapter.astro";
       leaves have already signed.
     </li>
   </ul>
+  <p>The <a href={url("/vault/reference/")}>reference</a> has the full checklist for wallets.</p>
 </Chapter>

@@ -9,18 +9,18 @@ const functions = `(withdrawal-message owner key-index asset token amount recipi
 
 const yes = "✓";
 const rows = [
-  ["vault", "principal", yes, yes, yes],
-  ["chain", "uint", yes, yes, yes],
-  ["owner", "principal", yes, "", yes],
-  ["sender", "principal", "", yes, ""],
-  ["key-index", "uint", yes, yes, yes],
-  ["asset", "(string-ascii 3)", yes, yes, ""],
-  ["token", "(optional principal)", yes, yes, ""],
-  ["amount", "uint", yes, yes, ""],
-  ["recipient", "principal", yes, yes, ""],
-  ["memo", "(optional (buff 34))", "", yes, ""],
-  ["next-key", "(optional (buff 48))", yes, yes, ""],
-  ["next-key", "(buff 48)", "", "", yes],
+  ["vault", "principal", yes, yes, yes, "The pqstx contract"],
+  ["chain", "uint", yes, yes, yes, "The chain ID"],
+  ["owner", "principal", yes, "", yes, "The vault's owner"],
+  ["sender", "principal", "", yes, "", "The owner of the vault that sends"],
+  ["key-index", "uint", yes, yes, yes, "The signing vault's key-index, from get-vault"],
+  ["asset", "(string-ascii 3)", yes, yes, "", '"stx", "ft" or "nft"'],
+  ["token", "(optional principal)", yes, yes, "", "The token contract, or none for STX"],
+  ["amount", "uint", yes, yes, "", "The amount, or the token ID for an NFT"],
+  ["recipient", "principal", yes, yes, "", "Who receives the asset"],
+  ["memo", "(optional (buff 34))", "", yes, "", "The memo, or none for an NFT"],
+  ["next-key", "(optional (buff 48))", yes, yes, "", "The key that replaces the vault's key, or none to keep it"],
+  ["next-key", "(buff 48)", "", "", yes, "The key that replaces the vault's key"],
 ];
 ---
 
@@ -40,16 +40,27 @@ const rows = [
   <MessageExplorer client:load />
 
   <h2>Three messages</h2>
-  <p>Each kind of call signs its own tuple. A read-only function returns the bytes to sign:</p>
+  <p>Each kind of call signs its own tuple. Two terms from Clarity, the language of Stacks contracts:</p>
+  <ul>
+    <li>A <em>tuple</em> is a record: a set of named fields.</li>
+    <li>
+      Its <em>serialization</em> is a fixed way of writing it as bytes, specified in SIP-005. The bytes include each
+      field's name and type as well as its value.
+    </li>
+  </ul>
+  <p>
+    The wallet signs the serialization. The contract has a read-only function for each message that returns those
+    bytes, so a wallet does not have to build them itself:
+  </p>
   <Code code={functions} lang="clarity" themes={{ light: "github-light", dark: "github-dark" }} />
   <div class="table-scroll">
     <table>
       <thead>
-        <tr><th>Field</th><th>Type</th><th>Withdrawal</th><th>Transfer</th><th>Rotation</th></tr>
+        <tr><th>Field</th><th>Type</th><th>Withdrawal</th><th>Transfer</th><th>Rotation</th><th>Value</th></tr>
       </thead>
       <tbody>
         {
-          rows.map(([field, type, ...marks]) => (
+          rows.map(([field, type, withdrawal, transfer, rotation, value]) => (
             <tr>
               <td>
                 <code>{field}</code>
@@ -57,9 +68,10 @@ const rows = [
               <td>
                 <code>{type}</code>
               </td>
-              {marks.map((mark) => (
+              {[withdrawal, transfer, rotation].map((mark) => (
                 <td class="mark">{mark}</td>
               ))}
+              <td>{value}</td>
             </tr>
           ))
         }
@@ -67,8 +79,8 @@ const rows = [
     </table>
   </div>
   <p>
-    The three tuples have different fields, so their serializations can never be equal. A signature for a withdrawal
-    cannot pass as a transfer or a rotation.
+    The three tuples have different fields, and field names are part of the serialization, so the bytes of one can
+    never equal the bytes of another. A signature for a withdrawal cannot pass as a transfer or a rotation.
   </p>
 
   <h2>No nonce</h2>
@@ -93,8 +105,9 @@ const rows = [
 
   <h2>Who is calling</h2>
   <p>
-    The contract takes the owner to be <code>contract-caller</code>: whoever called it directly. It builds the message
-    from that principal and the call's arguments, then checks the signature against that principal's key.
+    The contract takes the owner to be <code>contract-caller</code>: the principal that called it directly, which is
+    an account or another contract. It builds the message from that principal and the call's arguments, then checks the
+    signature against the key of that principal's vault.
   </p>
   <ul>
     <li>A wallet must call the vault directly. A call that goes through another contract acts on that contract's vault.</li>
@@ -109,5 +122,9 @@ const rows = [
   .mark {
     color: var(--public);
     font-weight: 600;
+  }
+
+  td code {
+    white-space: nowrap;
   }
 </style>
