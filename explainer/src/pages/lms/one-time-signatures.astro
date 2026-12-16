@@ -56,28 +56,34 @@ import Chapter from "../../layouts/Chapter.astro";
     ends anyway.
   </p>
   <OtsGrid client:load />
-  <p>Four hashes are involved, and every one of them also takes in where it is being used:</p>
+  <p>
+    Four hashes are involved. Each gives a 24-byte result, and each also takes in where it is being used:
+  </p>
   <div class="table-scroll">
     <table>
       <thead>
-        <tr><th>Hash</th><th>Input</th></tr>
+        <tr><th>Hash</th><th>Input</th><th>Secret?</th></tr>
       </thead>
       <tbody>
         <tr>
-          <td>Secret start of chain <code>i</code></td>
+          <td>Start of chain <code>i</code></td>
           <td><code>I || q || i || 0xff || SEED</code></td>
+          <td class="secret">✓</td>
         </tr>
         <tr>
           <td>Step <code>j</code> of chain <code>i</code></td>
           <td><code>I || q || i || j || value</code></td>
+          <td class="secret">✓ if below the value in the signature</td>
         </tr>
         <tr>
           <td>One-time public key</td>
           <td><code>I || q || 0x8080 || end[0] || ... || end[50]</code></td>
+          <td></td>
         </tr>
         <tr>
           <td>Message hash</td>
           <td><code>I || q || 0x8181 || C || message</code></td>
+          <td></td>
         </tr>
       </tbody>
     </table>
@@ -114,3 +120,10 @@ import Chapter from "../../layouts/Chapter.astro";
     <a href={url("/lms/merkle-tree/")}>next chapter</a> shows how one public key can stand for many one-time keys.
   </div>
 </Chapter>
+
+<style>
+  .secret {
+    color: var(--secret);
+    font-weight: 500;
+  }
+</style>
