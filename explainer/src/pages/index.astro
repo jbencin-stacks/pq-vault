@@ -27,11 +27,10 @@ const facts = [
   <main>
     <section class="hero">
       <div class="intro">
-        <h1>A vault on Stacks that a broken account key cannot open</h1>
+        <h1>An STX vault secured by <em>quantum-proof</em> cryptography</h1>
         <p class="lead">
-          The ECDSA signatures that guard accounts on Stacks and many other chains can no longer be relied on. pqSTX
-          is a contract that holds STX, tokens and NFTs, and lets them out only with a second signature built from hash
-          functions.
+          pqSTX is a contract on Stacks that holds STX, tokens and NFTs, and lets them out only with a second signature
+          built from hash functions.
         </p>
       </div>
       <svg viewBox="0 0 440 290" role="img" aria-label="A tree of hashes. One path from a leaf to the root is marked.">
@@ -53,58 +52,36 @@ const facts = [
     </section>
 
     <section class="why prose" id="why">
-      <h2>ECDSA can no longer be relied on</h2>
+      <h2>ECDSA is <em>no longer</em> safe</h2>
       <p>
-        An account on Stacks is controlled by an ECDSA key on secp256k1, a 256-bit elliptic curve. So are accounts on
-        Bitcoin, Ethereum and many other chains. Two separate threats now hang over those keys:
+        Accounts on Stacks, like those on Bitcoin and many other chains, are secured by an ECDSA key on a 256-bit
+        elliptic curve. Two threats hang over those keys:
       </p>
       <div class="table-scroll">
         <table>
-          <thead>
-            <tr><th>Threat</th><th>Where it stands</th></tr>
-          </thead>
           <tbody>
             <tr>
-              <td>Ordinary computers</td>
+              <th scope="row">Ordinary computers</th>
               <td>
-                In December 2026, <a href="https://www.anthropic.com/news/joint-statement-cryptography">Anthropic and OpenAI said</a> that their researchers, testing
-                unreleased models, had found weaknesses in "some of the cryptography that protects the internet". They
-                have not published the methods or named the algorithms. Press reports say the findings concern elliptic
-                curves, and the NSA now tells operators to look for any curve other than P-384 or P-521, which leaves
-                out every 256-bit curve
+                In December 2026, <a href="https://www.anthropic.com/news/joint-statement-cryptography">Anthropic and OpenAI said</a> they had found weaknesses in
+                "some of the cryptography that protects the internet". Press reports and an NSA advisory point to
+                256-bit elliptic curves. The methods are not public, so nobody outside knows how practical they are.
               </td>
             </tr>
             <tr>
-              <td>Quantum computers</td>
+              <th scope="row">Quantum computers</th>
               <td>
-                Shor's algorithm works out an ECDSA private key from its public key. No machine large enough to run it
-                exists yet. <a href="https://doi.org/10.6028/NIST.IR.8547">NIST</a> deprecates ECDSA at every key size after 2030 and disallows it
-                after 2035
+                Shor's algorithm works out an ECDSA private key from its public key. <a href="https://doi.org/10.6028/NIST.IR.8547">NIST</a>
+                disallows ECDSA after 2035.
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <ul>
-        <li>
-          <strong>The best attacks are not public.</strong> Nobody outside those labs knows how practical they are. The
-          attacks that have been published are not practical against a 256-bit curve.
-        </li>
-        <li>
-          <strong>The labs say their findings are not an immediate threat</strong>, and that they do not affect
-          post-quantum schemes.
-        </li>
-        <li>
-          <strong>Both threats work from the public key.</strong> An account's public key is on the chain as soon as it
-          has sent a transaction.
-        </li>
-      </ul>
       <p>
-        Stacks has no accounts with post-quantum keys yet. Until it does, pqSTX is a place to keep assets that a broken
-        account key cannot reach. Its second signature is LMS, which is built from a hash function and nothing else, so
-        neither threat touches it.
+        pqSTX adds a second signature, LMS, which is built from a hash function and nothing else. Neither threat touches
+        it. This site explains it in two independent parts.
       </p>
-      <p>This site explains pqSTX in two independent parts. Read either one first.</p>
     </section>
 
     <section class="tracks">
@@ -212,6 +189,23 @@ const facts = [
 
   .why > h2 {
     margin-top: 0;
+  }
+
+  h1 em,
+  .why > h2 em {
+    font-style: normal;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .why tr:last-child > th {
+    border-bottom: none;
+  }
+
+  @media (min-width: 40rem) {
+    .why th {
+      white-space: nowrap;
+    }
   }
 
   /* Long text in two columns: wrap on a phone, do not scroll sideways */
