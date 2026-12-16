@@ -80,17 +80,22 @@ const facts = [
       </div>
       <p>
         pqSTX adds a second signature, LMS, which is built from a hash function and nothing else. Neither threat touches
-        it. This site explains it in two independent parts.
+        it.
       </p>
     </section>
 
-    <section class="tracks">
+    <section class="guide">
+      <div class="guide-head">
+        <h2>How <em>pqSTX</em> works</h2>
+        <p>Two independent parts. Read either one first.</p>
+      </div>
+      <div class="tracks">
       {
         tracks.map((track) => (
           <article>
-            <h2>
+            <h3>
               <a href={url(track.chapters[0].path)}>{track.title}</a>
-            </h2>
+            </h3>
             <p>{track.summary}</p>
             <ol>
               {track.chapters.map((chapter, i) => (
@@ -108,6 +113,7 @@ const facts = [
           </article>
         ))
       }
+      </div>
     </section>
 
     <section class="facts" aria-label="At a glance">
@@ -189,10 +195,12 @@ const facts = [
 
   .why > h2 {
     margin-top: 0;
+    /* The rule above it runs the full width, like the one above the next section */
+    max-width: none;
   }
 
   h1 em,
-  .why > h2 em {
+  h2 em {
     font-style: normal;
     color: var(--accent);
     white-space: nowrap;
@@ -213,6 +221,24 @@ const facts = [
     min-width: 0;
   }
 
+  .guide {
+    display: flex;
+    flex-direction: column;
+    gap: 1.4rem;
+    padding-top: 2.5rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  .guide-head {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .guide-head p {
+    color: var(--muted);
+  }
+
   .tracks {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
@@ -230,12 +256,16 @@ const facts = [
     background: var(--surface);
   }
 
-  .tracks h2 a {
+  .tracks h3 {
+    font-size: 1.45rem;
+  }
+
+  .tracks h3 a {
     color: var(--ink);
     text-decoration: none;
   }
 
-  .tracks h2 a:hover {
+  .tracks h3 a:hover {
     color: var(--accent);
   }
 
