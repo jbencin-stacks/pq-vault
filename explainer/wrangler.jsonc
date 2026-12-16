@@ -1,0 +1,10 @@
+// Cloudflare Workers serves the built site as static assets. There is no
+// Worker code, so there is no `main`.
+{
+  // Must be the Worker's name in the Cloudflare dashboard
+  "name": "pqstx-explainer",
+  "compatibility_date": "2026-12-16",
+  "assets": {
+    "directory": "./dist"
+  }
+}

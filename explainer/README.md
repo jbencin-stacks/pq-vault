@@ -28,6 +28,20 @@ If the site is served from a subpath, set `SITE_BASE` when building:
 SITE_BASE=/pq-vault/ npm run build
 ```
 
+## Deploying
+
+The site is set up for Cloudflare Workers, which builds it from the repository
+and serves `dist/` as static assets. `wrangler.jsonc` configures that. In the
+Worker's build settings:
+
+| Setting | Value |
+|---|---|
+| Root directory | `explainer` |
+| Build command | `npm run build` |
+| Deploy command | `npx wrangler deploy` |
+
+The Worker's name in the dashboard must be the `name` in `wrangler.jsonc`.
+
 ## Layout
 
 | Path | Holds |
