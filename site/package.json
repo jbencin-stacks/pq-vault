@@ -1,0 +1,30 @@
+{
+  "name": "pqstx-site",
+  "type": "module",
+  "version": "0.0.1",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "test": "node --test \"src/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@astrojs/svelte": "^9.1.7",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@noble/hashes": "^2.5.0",
+    "astro": "^7.5.2",
+    "svelte": "^5.61.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^24.19.5",
+    "typescript": "^6.0.3"
+  },
+  "private": true
+}

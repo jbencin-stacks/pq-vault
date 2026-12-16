@@ -1,0 +1,129 @@
+---
+// Who calls the vault and where assets go. Amber arrows need an LMS
+// signature.
+---
+
+<figure class="widget">
+  <div class="widget-title">
+    <strong>The calls of a vault</strong>
+    <span>Amber arrows need an LMS signature</span>
+  </div>
+  <div class="diagram">
+    <svg viewBox="0 0 900 372" role="img" aria-label="Register and deposit go into the contract. Withdraw, transfer and rotate-key need an LMS signature.">
+      <defs>
+        <marker id="map-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto">
+          <path d="M0 0 8 4 0 8z" fill="context-stroke"></path>
+        </marker>
+      </defs>
+
+      <rect class="contract" x="300" y="20" width="300" height="332" rx="14"></rect>
+      <text class="title" x="320" y="50">pqstx contract</text>
+
+      <rect class="card" x="320" y="72" width="260" height="104" rx="10"></rect>
+      <text class="name" x="338" y="100">Your vault's record</text>
+      <text class="detail mono" x="338" y="124">key</text>
+      <text class="detail mono" x="338" y="144">key-index</text>
+      <text class="detail mono" x="338" y="164">leaf</text>
+
+      <rect class="card" x="320" y="212" width="260" height="120" rx="10"></rect>
+      <text class="name" x="338" y="240">Your assets</text>
+      <text class="detail" x="338" y="264">STX, shown as pqSTX</text>
+      <text class="detail" x="338" y="284">SIP-010 tokens</text>
+      <text class="detail" x="338" y="304">SIP-009 NFTs</text>
+
+      <rect class="actor" x="20" y="72" width="170" height="104" rx="10"></rect>
+      <text class="name" x="105" y="118" text-anchor="middle">Your account</text>
+      <text class="detail" x="105" y="140" text-anchor="middle">signs every call</text>
+
+      <rect class="actor" x="20" y="232" width="170" height="80" rx="10"></rect>
+      <text class="name" x="105" y="268" text-anchor="middle">Anyone</text>
+      <text class="detail" x="105" y="290" text-anchor="middle">you included</text>
+
+      <rect class="actor" x="710" y="196" width="170" height="64" rx="10"></rect>
+      <text class="name" x="795" y="234" text-anchor="middle">Any principal</text>
+
+      <rect class="actor" x="710" y="288" width="170" height="64" rx="10"></rect>
+      <text class="name" x="795" y="326" text-anchor="middle">Another vault</text>
+
+      <line class="plain" x1="190" y1="108" x2="312" y2="108" marker-end="url(#map-arrow)"></line>
+      <text class="call" x="251" y="100" text-anchor="middle">register</text>
+
+      <line class="plain" x1="190" y1="272" x2="312" y2="272" marker-end="url(#map-arrow)"></line>
+      <text class="call" x="251" y="264" text-anchor="middle">deposit</text>
+
+      <line class="signed" x1="190" y1="148" x2="312" y2="148" marker-end="url(#map-arrow)"></line>
+      <text class="call signed-text" x="251" y="166" text-anchor="middle">rotate-key</text>
+
+      <line class="signed" x1="580" y1="236" x2="702" y2="230" marker-end="url(#map-arrow)"></line>
+      <text class="call signed-text" x="641" y="222" text-anchor="middle">withdraw</text>
+
+      <line class="signed" x1="580" y1="312" x2="702" y2="318" marker-end="url(#map-arrow)"></line>
+      <text class="call signed-text" x="641" y="340" text-anchor="middle">transfer</text>
+    </svg>
+  </div>
+  <figcaption>
+    Anyone can deposit into any vault. Only your account can make the amber calls, and each one also needs an LMS
+    signature from the vault's current key.
+  </figcaption>
+</figure>
+
+<style>
+  svg {
+    min-width: 44rem;
+  }
+
+  .contract {
+    fill: var(--sunken);
+    stroke: var(--rule);
+    stroke-width: 1.5;
+  }
+
+  .card,
+  .actor {
+    fill: var(--surface);
+    stroke: var(--rule);
+    stroke-width: 1.5;
+  }
+
+  .actor {
+    stroke: var(--ink);
+  }
+
+  .title {
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 650;
+  }
+
+  .name {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .detail {
+    font-size: 13px;
+    fill: var(--muted);
+  }
+
+  .call {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .plain {
+    stroke: var(--ink);
+    stroke-width: 2;
+    fill: none;
+  }
+
+  .signed {
+    stroke: var(--sig);
+    stroke-width: 2.5;
+    fill: none;
+  }
+
+  .signed-text {
+    fill: var(--sig);
+  }
+</style>

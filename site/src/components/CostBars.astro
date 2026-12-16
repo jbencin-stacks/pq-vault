@@ -1,0 +1,89 @@
+---
+// Runtime cost of each call, measured on simnet at epoch 4.1 with Clarity 7
+// (see `clarity/README.md`). All bars share one scale.
+const MAX = 700_000;
+const rows = [
+  { call: "register", low: 28_000, high: 28_000, label: "28,000" },
+  { call: "deposit-stx", low: 27_000, high: 27_000, label: "27,000" },
+  { call: "withdraw-*, transfer-*, rotate-key", low: 540_000, high: 660_000, label: "540,000 to 660,000" },
+];
+const pct = (n: number) => `${(n / MAX) * 100}%`;
+---
+
+<figure class="widget">
+  <div class="widget-title">
+    <strong>Runtime cost of each call</strong>
+    <span>Key of height 5. Scale: 0 to 700,000</span>
+  </div>
+  <div class="bars">
+    {
+      rows.map((row) => (
+        <div class="row">
+          <code>{row.call}</code>
+          <div class="track">
+            <div class="low" style={`width: ${pct(row.low)}`} />
+            {row.high > row.low && <div class="range" style={`width: ${pct(row.high - row.low)}`} />}
+            <span>{row.label}</span>
+          </div>
+        </div>
+      ))
+    }
+  </div>
+  <figcaption>
+    The lighter part is the range of the one-time signature check, whose cost depends on the digits of the message hash.
+    Even the highest figure is about 0.013% of a block's runtime limit of 5,000,000,000.
+  </figcaption>
+</figure>
+
+<style>
+  .bars {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  .row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .row code {
+    background: none;
+    padding: 0;
+  }
+
+  .track {
+    display: flex;
+    align-items: center;
+    height: 1.5rem;
+    border-left: 1px solid var(--rule);
+  }
+
+  .low {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 0 3px 3px 0;
+    min-width: 2px;
+  }
+
+  .range {
+    height: 100%;
+    background: var(--accent-soft);
+    border: 1.5px solid var(--accent);
+    border-left: none;
+    border-radius: 0 3px 3px 0;
+  }
+
+  .low:has(+ .range) {
+    border-radius: 0;
+  }
+
+  .track span {
+    margin-left: 0.6rem;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+</style>

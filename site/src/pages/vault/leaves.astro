@@ -1,0 +1,130 @@
+---
+import VaultSim from "../../components/widgets/VaultSim.svelte";
+import { url } from "../../data/nav";
+import Chapter from "../../layouts/Chapter.astro";
+---
+
+<Chapter
+  path="/vault/leaves/"
+  lead="A vault's key can sign a fixed number of times, and each of its leaves must sign only once. The contract keeps count on the chain."
+>
+  <h2>What the vault stores</h2>
+  <p>
+    A vault's key is an LMS public key: the root of a tree whose leaves are one-time keys.
+    <a href={url("/lms/merkle-tree/")}>How LMS works</a> explains the tree. For the vault, two facts about it matter:
+  </p>
+  <ul>
+    <li>Every signature is made with one numbered leaf, and says which.</li>
+    <li>A leaf that signs two different messages lets other people forge its signatures.</li>
+  </ul>
+  <p>
+    So next to the key, the vault stores the first leaf it will still accept. Every signature has to use that leaf or a
+    later one, and moves the count past itself.
+  </p>
+  <VaultSim client:load />
+
+  <h2>The rules</h2>
+  <p>
+    A signature is made with leaf <code>q</code> of a key of height <code>h</code>, and may name a next key.
+  </p>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>Signature</th><th>What the vault does</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>q &lt; leaf</code></td>
+          <td>Fails with <code>(err u106)</code></td>
+        </tr>
+        <tr>
+          <td><code>q &gt;= leaf</code>, no next key</td>
+          <td>Sets <code>leaf</code> to <code>q + 1</code>. Leaves that were skipped are lost</td>
+        </tr>
+        <tr>
+          <td><code>q &gt;= leaf</code>, with a next key</td>
+          <td>
+            Sets <code>key</code> to the next key, adds 1 to <code>key-index</code> and sets <code>leaf</code> to 0
+          </td>
+        </tr>
+        <tr>
+          <td><code>q</code> is the last leaf, no next key</td>
+          <td>Fails with <code>(err u107)</code></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Why the rules are this way</h2>
+  <h3>The count only moves forward</h3>
+  <p>
+    The vault does not remember which leaves have signed. It remembers one number and refuses everything below it. That
+    is cheaper to store, and it means a signature the vault has accepted can never pass again.
+  </p>
+  <h3>Skipping ahead is allowed</h3>
+  <p>
+    A wallet is not always sure whether a leaf has signed. A transaction may have aborted after its signature was
+    broadcast, or an earlier one may still be pending. In both cases the safe move is to use a later leaf, and the vault
+    accepts it.
+  </p>
+  <h3>A valid signature uses its leaf even if nothing moves</h3>
+  <p>
+    If the signature is good but the balance is too low, the call returns <code>(ok false)</code> and the count still
+    moves on. By then the signature is public, so its leaf can never be used for anything else.
+  </p>
+  <h3>The last leaf must hand over</h3>
+  <p>
+    A key with no leaves left cannot sign for its own replacement. So a signature made with the last leaf has to name
+    the next key, or the vault refuses it.
+  </p>
+
+  <h2>Replacing the key</h2>
+  <p>A vault gets a new key in one of two ways:</p>
+  <ul>
+    <li>Any withdrawal or transfer can name a next key. The current key signs it along with the rest of the call.</li>
+    <li><code>rotate-key</code> replaces the key and does nothing else.</li>
+  </ul>
+  <p>
+    Either way <code>key-index</code> goes up by one and <code>leaf</code> returns to 0. The next key can have a
+    different height.
+  </p>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>Height</th><th class="num">Signatures per key</th><th>Good for</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>5, the recommended default</td>
+          <td class="num">32</td>
+          <td>The smallest signature. Keys run out often, which keeps key replacement in regular use</td>
+        </tr>
+        <tr>
+          <td>10 to 25</td>
+          <td class="num">1,024 to 33,554,432</td>
+          <td>Vaults that sign often. The key takes much longer to make</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>What a wallet must get right</h2>
+  <ul>
+    <li>
+      <strong>Never sign two different messages with one leaf.</strong> Record a leaf as used before its signature
+      leaves the device. If in doubt, skip it.
+    </li>
+    <li>
+      <strong>Replace the key early</strong>, while 5 to 10 leaves are left. After the last leaf there is nothing to
+      skip to.
+    </li>
+    <li>
+      <strong>Check the next key before signing.</strong> A next key that is well formed but wrong, such as one from a
+      seed the wallet does not have, locks the vault for good.
+    </li>
+    <li>
+      <strong>Never go back to a key the vault held before.</strong> The vault would start it again at leaf 0, and its
+      leaves have already signed.
+    </li>
+  </ul>
+</Chapter>

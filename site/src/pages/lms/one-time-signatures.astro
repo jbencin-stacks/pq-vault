@@ -1,0 +1,94 @@
+---
+import Legend from "../../components/Legend.astro";
+import ChecksumDemo from "../../components/widgets/ChecksumDemo.svelte";
+import OtsGrid from "../../components/widgets/OtsGrid.svelte";
+import ReuseDemo from "../../components/widgets/ReuseDemo.svelte";
+import { url } from "../../data/nav";
+import Chapter from "../../layouts/Chapter.astro";
+---
+
+<Chapter
+  path="/lms/one-time-signatures/"
+  lead="LM-OTS signs a whole message with 51 hash chains. It is safe as long as each key signs only once."
+>
+  <h2>From one digit to a message</h2>
+  <p>A chain signs one digit from 0 to 15. To sign a message of any length:</p>
+  <ol>
+    <li>Hash the message to 24 bytes.</li>
+    <li>Write the hash as 48 hexadecimal digits. Each is a number from 0 to 15.</li>
+    <li>Give every digit a chain of its own, and reveal the value each digit points to.</li>
+  </ol>
+  <p>
+    That leaves the gap from the <a href={url("/lms/")}>last chapter</a>: anyone can hash a revealed value forward, so a
+    forger can raise any digit.
+  </p>
+
+  <h2>The checksum</h2>
+  <p>
+    The fix is to sign a second number that moves the other way. The checksum adds up how far each digit is from 15:
+  </p>
+  <pre><code>checksum = (15 - digit 1) + (15 - digit 2) + ... + (15 - digit 48)</code></pre>
+  <p>
+    Raise any digit of the message and the checksum gets smaller. The checksum is signed with chains too, so a smaller
+    checksum needs one of those chains to go backward, which nobody can do.
+  </p>
+  <ChecksumDemo client:load />
+  <p>
+    In LM-OTS the checksum of 48 digits is at most 48 × 15 = 720, which fits in three hexadecimal digits. So a key has
+    48 + 3 = <strong>51 chains</strong>.
+  </p>
+
+  <h2>A whole signature</h2>
+  <p>
+    Each column below is one chain, with its secret start at the bottom and its public end at the top. The signature is
+    the one value from each column that the message's digits point to.
+  </p>
+  <Legend />
+  <OtsGrid client:load />
+  <p>Three hashes are involved, and every one of them also takes in where it is being used:</p>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>Hash</th><th>Input</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Message hash</td>
+          <td><code>I || q || 0x8181 || C || message</code></td>
+        </tr>
+        <tr>
+          <td>Step <code>j</code> of chain <code>i</code></td>
+          <td><code>I || q || i || j || value</code></td>
+        </tr>
+        <tr>
+          <td>One-time public key</td>
+          <td><code>I || q || 0x8080 || end[0] || ... || end[50]</code></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <ul>
+    <li><code>I</code> is a 16-byte identifier of the tree that the key belongs to.</li>
+    <li><code>q</code> is the key's number in that tree.</li>
+    <li>
+      <code>C</code> is a 24-byte randomizer that the signer picks and puts in the signature, so nobody can predict the
+      message hash ahead of time.
+    </li>
+  </ul>
+  <p>
+    Because each hash names its tree, key, chain and step, work spent attacking one hash is no help against any other.
+  </p>
+
+  <h2>Why only once</h2>
+  <p>
+    One signature reveals one value on each chain. A second signature with the same key reveals another, and on each
+    chain the lower of the two opens up everything above it. A forger no longer needs to go backward. They need a
+    message whose digits all land in the open part, and they can keep trying messages until one does.
+  </p>
+  <ReuseDemo client:load />
+  <div class="callout role-bad">
+    <strong>A one-time key must sign one message</strong>
+    This is a property of the scheme, not of an implementation. The only defence is never to use a key twice. The
+    <a href={url("/lms/merkle-tree/")}>next chapter</a> shows how one public key can stand for many one-time keys.
+  </div>
+</Chapter>

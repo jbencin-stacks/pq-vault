@@ -1,0 +1,113 @@
+---
+import { Code } from "astro:components";
+import MessageExplorer from "../../components/widgets/MessageExplorer.svelte";
+import Chapter from "../../layouts/Chapter.astro";
+
+const functions = `(withdrawal-message owner key-index asset token amount recipient next-key)
+(transfer-message sender key-index asset token amount recipient memo next-key)
+(rotation-message owner key-index next-key)`;
+
+const yes = "✓";
+const rows = [
+  ["vault", "principal", yes, yes, yes],
+  ["chain", "uint", yes, yes, yes],
+  ["owner", "principal", yes, "", yes],
+  ["sender", "principal", "", yes, ""],
+  ["key-index", "uint", yes, yes, yes],
+  ["asset", "(string-ascii 3)", yes, yes, ""],
+  ["token", "(optional principal)", yes, yes, ""],
+  ["amount", "uint", yes, yes, ""],
+  ["recipient", "principal", yes, yes, ""],
+  ["memo", "(optional (buff 34))", "", yes, ""],
+  ["next-key", "(optional (buff 48))", yes, yes, ""],
+  ["next-key", "(buff 48)", "", "", yes],
+];
+---
+
+<Chapter
+  path="/vault/messages/"
+  lead="An LMS signature is made over a message that spells out the whole call. Change anything about the call and the signature no longer fits."
+>
+  <h2>The attacker to plan for</h2>
+  <p>
+    The vault assumes the owner's account key may be broken. Such an attacker can send transactions as the owner, and
+    can see every LMS signature once its transaction is broadcast. What they cannot do is make a new LMS signature.
+  </p>
+  <p>
+    So each signature must be useless for anything but the exact call it was made for. Every field in the signed message
+    closes one way of reusing it.
+  </p>
+  <MessageExplorer client:load />
+
+  <h2>Three messages</h2>
+  <p>Each kind of call signs its own tuple. A read-only function returns the bytes to sign:</p>
+  <Code code={functions} lang="clarity" themes={{ light: "github-light", dark: "github-dark" }} />
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>Field</th><th>Type</th><th>Withdrawal</th><th>Transfer</th><th>Rotation</th></tr>
+      </thead>
+      <tbody>
+        {
+          rows.map(([field, type, ...marks]) => (
+            <tr>
+              <td>
+                <code>{field}</code>
+              </td>
+              <td>
+                <code>{type}</code>
+              </td>
+              {marks.map((mark) => (
+                <td class="mark">{mark}</td>
+              ))}
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+  <p>
+    The three tuples have different fields, so their serializations can never be equal. A signature for a withdrawal
+    cannot pass as a transfer or a rotation.
+  </p>
+
+  <h2>No nonce</h2>
+  <p>
+    Signed messages usually carry a counter so that each can be used only once. These do not need one. An LMS signature
+    already names the leaf that made it, and the vault accepts each leaf of a key at most once.
+  </p>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>Replay</th><th>Stopped by</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>The same signature, sent again</td><td>The vault's leaf count has moved past it</td></tr>
+        <tr><td>The same signature, after the vault returns to an old key</td><td><code>key-index</code></td></tr>
+        <tr><td>The same signature, in another owner's vault</td><td><code>owner</code> or <code>sender</code></td></tr>
+        <tr><td>The same signature, in another copy of the contract</td><td><code>vault</code></td></tr>
+        <tr><td>The same signature, on another chain</td><td><code>chain</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Who is calling</h2>
+  <p>
+    The contract takes the owner to be <code>contract-caller</code>: whoever called it directly. It builds the message
+    from that principal and the call's arguments, then checks the signature against that principal's key.
+  </p>
+  <ul>
+    <li>A wallet must call the vault directly. A call that goes through another contract acts on that contract's vault.</li>
+    <li>
+      A contract cannot trick a user into a withdrawal by calling the vault for them, because the vault would see the
+      contract as the caller.
+    </li>
+  </ul>
+</Chapter>
+
+<style>
+  .mark {
+    color: var(--public);
+    font-weight: 600;
+  }
+</style>

@@ -1,0 +1,157 @@
+---
+// The steps from a seed phrase to a vault's public key, with the values of
+// the test vector in `pqstx.clar`.
+const steps = [
+  {
+    title: "Seed phrase",
+    how: "The 12 or 24 words the wallet already has.",
+    role: "secret",
+    label: "Test vector. This phrase is public: never use it to secure funds",
+    value: "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+  },
+  {
+    title: "secp256k1 key",
+    how: "Derived with BIP-32 at a path that is used for nothing else.",
+    role: "secret",
+    label: "Private key at m/5757'/20561'/0'/0'/0'",
+    value: "5583e7e00b54e777bd64cc9a8b6ac8f532f93aa912f6306bccc41705628ec042",
+  },
+  {
+    title: "Signature of the text pqSTX",
+    how: "Signed as a Stacks text message, with the nonce of RFC 6979 and the lower s. The same key always gives the same signature.",
+    role: "secret",
+    label: "r, then s",
+    value:
+      "406fbe8c7cf738e2052033ce9e066aaa3808d4a56bf327dfe6a47cbfe1bb71be 15f792999928b1743bda8678a4bb7cee8aa09e67fbdd3b46097654b50159f2eb",
+  },
+  {
+    title: "A tuple that names the vault",
+    how: "The signature, with the chain, the contract and the owner. Its Clarity serialization is hashed with SHAKE256 to 40 bytes.",
+    role: "secret",
+    label: "Hashed",
+    value:
+      "{signature: 0x406f…f2eb, chain: u2147483648, vault: 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM.pqstx, owner: 'ST1SJ3DTE5DN7X54YDH5D64R3BCB6A2AG2ZQ8YPD5}",
+  },
+];
+---
+
+<figure class="widget">
+  <div class="widget-title">
+    <strong>From seed phrase to public key</strong>
+    <span>Values from the contract's test vector</span>
+  </div>
+  <ol class="flow">
+    {
+      steps.map((step) => (
+        <li class={`role-${step.role}`}>
+          <h3>{step.title}</h3>
+          <p>{step.how}</p>
+          <div class="readout">
+            <span>{step.label}</span>
+            <b>{step.value}</b>
+          </div>
+        </li>
+      ))
+    }
+    <li>
+      <h3>40 bytes, split in two</h3>
+      <p>The first 24 bytes are the tree's seed. The last 16 are its identifier.</p>
+      <div class="split">
+        <div class="readout role-secret">
+          <span>SEED, 24 bytes: every leaf's chains start from it</span>
+          <b>2eb1b324b40a1fd7b98a685a2a61a67ff920628292a8006e</b>
+        </div>
+        <div class="readout role-public">
+          <span>I, 16 bytes: goes in the public key</span>
+          <b>a98f69ec2fbc31137ae29e7ea57d4bb6</b>
+        </div>
+      </div>
+    </li>
+    <li class="role-public">
+      <h3>LMS public key</h3>
+      <p>Build the tree of the chosen height from SEED and I. Its root completes the 48-byte key that the vault stores.</p>
+      <div class="readout">
+        <span>Public key at height 5: type codes, I, root</span>
+        <b>0000000a00000007 a98f69ec2fbc31137ae29e7ea57d4bb6 3cd85f780f37b1eec982555e01c26df11ec80abb9d278c32</b>
+      </div>
+    </li>
+  </ol>
+  <figcaption>
+    Everything above the last box is secret. Whoever has the signature in the third box can derive the key of every
+    vault that uses its path, so a wallet treats it like the seed phrase itself.
+  </figcaption>
+</figure>
+
+<style>
+  .flow {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    counter-reset: step;
+  }
+
+  .flow > li {
+    position: relative;
+    margin: 0;
+    padding: 0 0 1.4rem 2.8rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    counter-increment: step;
+  }
+
+  /* The line that joins the steps */
+  .flow > li::before {
+    content: "";
+    position: absolute;
+    left: 0.9rem;
+    top: 1.9rem;
+    bottom: 0;
+    width: 2px;
+    background: var(--rule);
+  }
+
+  .flow > li:last-child {
+    padding-bottom: 0;
+  }
+
+  .flow > li:last-child::before {
+    display: none;
+  }
+
+  .flow > li::after {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1.9rem;
+    height: 1.9rem;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--bg);
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    font-weight: 500;
+  }
+
+  .flow p {
+    font-size: 0.95rem;
+    color: var(--muted);
+    max-width: var(--measure);
+  }
+
+  .split {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: 0.5rem;
+  }
+
+  @media (max-width: 40rem) {
+    .split {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

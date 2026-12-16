@@ -1,0 +1,155 @@
+---
+import { Code } from "astro:components";
+import DerivationFlow from "../../components/DerivationFlow.astro";
+import { url } from "../../data/nav";
+import Chapter from "../../layouts/Chapter.astro";
+
+const tuple = `{
+  signature: r || s,  ;; (buff 64): r, then s, 32 bytes each
+  chain: chain,       ;; uint: the chain ID
+  vault: vault,       ;; principal: the pqstx contract
+  owner: owner        ;; principal: the vault's owner
+}`;
+
+const path = [
+  { part: "m", means: "The seed phrase" },
+  { part: "5757'", means: "Stacks" },
+  { part: "20561'", means: "0x5051, ASCII for PQ" },
+  { part: "0'", means: "The scheme: pqSTX" },
+  { part: "account'", means: "The user's account" },
+  { part: "key_index'", means: "The vault's key-index" },
+];
+---
+
+<Chapter
+  path="/vault/key-derivation/"
+  lead="A wallet derives a vault's LMS key from the seed phrase it already has. There is nothing new to back up, and any wallet that follows the same steps can recover the vault."
+>
+  <h2>The steps</h2>
+  <p>
+    The contract accepts any well-formed LMS public key, so it enforces none of this. It is a convention between
+    wallets, written at the top of <code>pqstx.clar</code> so that it stays with the deployed contract.
+  </p>
+  <DerivationFlow />
+
+  <h2>The path</h2>
+  <p>The secp256k1 key in step 2 sits at its own BIP-32 path, with every component hardened:</p>
+  <div class="path wide" role="img" aria-label="m / 5757' / 20561' / 0' / account' / key_index'">
+    {
+      path.map((p) => (
+        <div>
+          <code>{p.part}</code>
+          <span>{p.means}</span>
+        </div>
+      ))
+    }
+  </div>
+  <ul>
+    <li>
+      <code>key_index</code> is 0 for the key a vault registers with, 1 for the key that replaces it, and so on. Each
+      key of a vault comes from a different secp256k1 key.
+    </li>
+    <li>The path is from the draft SIP "Post-quantum Stacks [Phase 1]".</li>
+  </ul>
+
+  <h2>What is hashed</h2>
+  <p>
+    Step 4 hashes the Clarity serialization of this tuple, which is what <code>to-consensus-buff?</code> returns:
+  </p>
+  <Code code={tuple} lang="clarity" themes={{ light: "github-light", dark: "github-dark" }} />
+  <p>
+    The chain, the contract and the owner are there so that every vault gets a tree of its own. Suppose two vaults
+    shared a tree, one on testnet and one on mainnet. Each would start at leaf 0, and the same leaf would sign a
+    different message for each. That is exactly the reuse that
+    <a href={url("/lms/one-time-signatures/")}>breaks a one-time key</a>.
+  </p>
+
+  <h2>The signature must never change</h2>
+  <p>
+    The whole tree comes from the secp256k1 signature in step 3. If the wallet ever produces a different signature of
+    <code>pqSTX</code> with the same key, it derives a different tree and cannot sign for the vault.
+  </p>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>Requirement</th><th>Why</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Generate the nonce as in RFC 6979, with no added entropy</td>
+          <td>Otherwise each signature of the same text is different</td>
+        </tr>
+        <tr>
+          <td>Use the lower of the two possible values of <code>s</code></td>
+          <td>Both are valid signatures, and wallets must agree on one. SIP-005 requires the lower</td>
+        </tr>
+        <tr>
+          <td>Leave out the recovery ID</td>
+          <td>Signers disagree on where to put it</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    No SIP requires a deterministic nonce and a verifier cannot check for one. Before registering a vault, a wallet
+    should sign twice and compare.
+  </p>
+
+  <h2>Recovering a vault</h2>
+  <p>A wallet that has only the seed phrase gets back to where it was in four steps:</p>
+  <ol>
+    <li>Call <code>get-vault</code> for the owner. It returns <code>key-index</code> and <code>leaf</code>.</li>
+    <li>Derive the tree for that <code>key-index</code>, as above.</li>
+    <li>Check that its public key is the vault's <code>key</code>.</li>
+    <li>Sign with <code>leaf</code> or a later leaf.</li>
+  </ol>
+  <p>
+    The chain holds everything else the wallet needs to know. This is why the vault
+    <a href={url("/vault/leaves/")}>keeps the leaf count</a> and does not leave it to the wallet.
+  </p>
+
+  <h2>Keep the public key private</h2>
+  <p>
+    The vault's protection must not depend on secp256k1, yet its key is derived from a secp256k1 signature. That holds
+    together only while the public key at the path above stays unknown:
+  </p>
+  <ul>
+    <li>A quantum computer needs a public key to work on. An address or a hash of the key is not enough.</li>
+    <li>The key at this path never signs a transaction, so nothing on the chain reveals its public key.</li>
+    <li>
+      A wallet must use the key for nothing else, and must never export its public key. Whoever learns it and can break
+      secp256k1 can sign <code>pqSTX</code> too.
+    </li>
+  </ul>
+</Chapter>
+
+<style>
+  .path {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .path div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.55rem 0.8rem;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+
+  .path code {
+    background: none;
+    padding: 0;
+    font-size: 1.05rem;
+    font-weight: 500;
+    color: var(--accent);
+  }
+
+  .path span {
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+</style>

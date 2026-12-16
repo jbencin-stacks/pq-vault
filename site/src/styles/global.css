@@ -1,0 +1,544 @@
+/*
+ * Layout: a reading column of about 68 characters, with diagrams allowed to
+ * run wider. Four role colors mean the same thing in every diagram on the
+ * site: secret, in the signature, computed by anyone, public.
+ */
+:root {
+  color-scheme: light;
+
+  --bg: #f4f5f8;
+  --surface: #ffffff;
+  --sunken: #eaedf3;
+  --ink: #141a2e;
+  --muted: #566079;
+  --rule: #d3d8e4;
+  --accent: #2946c9;
+  --accent-soft: #e3e8fb;
+
+  --secret: #a61e8c;
+  --secret-soft: #f6e0f1;
+  --sig: #a85f00;
+  --sig-soft: #fbead0;
+  --public: #0b766b;
+  --public-soft: #d6efeb;
+  --calc: #5f6984;
+  --calc-soft: #e4e7ef;
+  --bad: #c2302a;
+  --bad-soft: #fbe2e0;
+
+  --font-display: "Bricolage Grotesque Variable", "Avenir Next", "Segoe UI", sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --measure: 68ch;
+  --wide: 60rem;
+  --radius: 10px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --bg: #10131f;
+    --surface: #181c2c;
+    --sunken: #0b0d17;
+    --ink: #e7eaf4;
+    --muted: #9ba4bf;
+    --rule: #2d3451;
+    --accent: #93a6ff;
+    --accent-soft: #222a52;
+
+    --secret: #f07ad6;
+    --secret-soft: #45183b;
+    --sig: #f2b04e;
+    --sig-soft: #42300f;
+    --public: #4fd3bf;
+    --public-soft: #103b36;
+    --calc: #98a2be;
+    --calc-soft: #2e3550;
+    --bad: #ff7b72;
+    --bad-soft: #4a1c19;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 5rem;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  line-height: 1.15;
+  text-wrap: balance;
+  margin: 0;
+}
+
+h1 {
+  font-size: clamp(2rem, 1.4rem + 2.6vw, 3.1rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.6rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+h3 {
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+
+p,
+ul,
+ol {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding-left: 1.3rem;
+}
+
+li + li {
+  margin-top: 0.35rem;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 0.18em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+code,
+kbd,
+pre,
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+:not(pre) > code {
+  background: var(--sunken);
+  border-radius: 4px;
+  padding: 0.08em 0.32em;
+  overflow-wrap: anywhere;
+}
+
+pre {
+  margin: 0;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  overflow-x: auto;
+  line-height: 1.5;
+}
+
+/* Shiki sets its colors inline. Use its dark set when the page is dark. */
+@media (prefers-color-scheme: dark) {
+  .astro-code,
+  .astro-code span {
+    color: var(--shiki-dark) !important;
+    background-color: transparent !important;
+  }
+}
+
+.astro-code {
+  background-color: var(--surface) !important;
+}
+
+/* Prose */
+
+.prose {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.prose > * {
+  max-width: var(--measure);
+}
+
+.prose > .wide,
+.prose > figure,
+.prose > astro-island,
+.prose > .table-scroll,
+.prose > pre {
+  max-width: var(--wide);
+}
+
+.prose > h2 {
+  margin-top: 1.9rem;
+  padding-top: 1.6rem;
+  border-top: 1px solid var(--rule);
+  max-width: var(--wide);
+}
+
+.prose > h3 {
+  margin-top: 0.8rem;
+}
+
+.lead {
+  font-size: 1.2rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* Tables */
+
+.table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+/* A narrow screen scrolls a table sideways, not squeezes its columns */
+.table-scroll > table {
+  min-width: 34rem;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.55rem 0.8rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+tr:last-child > td {
+  border-bottom: none;
+}
+
+thead th {
+  font-weight: 600;
+  font-size: 0.82rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+td.num,
+th.num {
+  text-align: right;
+}
+
+/* Role colors, for text and for SVG */
+
+.role-secret {
+  --role: var(--secret);
+  --role-soft: var(--secret-soft);
+}
+.role-sig {
+  --role: var(--sig);
+  --role-soft: var(--sig-soft);
+}
+.role-public {
+  --role: var(--public);
+  --role-soft: var(--public-soft);
+}
+.role-calc {
+  --role: var(--calc);
+  --role-soft: var(--calc-soft);
+}
+.role-bad {
+  --role: var(--bad);
+  --role-soft: var(--bad-soft);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--role, var(--muted));
+  white-space: nowrap;
+}
+
+.chip::before {
+  content: "";
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 3px;
+  background: var(--role-soft, var(--sunken));
+  border: 1.5px solid var(--role, var(--muted));
+}
+
+.role-calc.chip::before {
+  border-style: dashed;
+}
+
+/* Figures and interactive diagrams */
+
+figure {
+  margin: 0;
+}
+
+.widget {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  margin: 0.4rem 0;
+  padding: 1.1rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.widget-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.3rem 1rem;
+}
+
+.widget-title strong {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.widget-title span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.8rem 1.2rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--muted);
+  min-width: 0;
+}
+
+.field.grow {
+  flex: 1 1 14rem;
+}
+
+input[type="text"] {
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 0.45rem 0.6rem;
+  width: 100%;
+  min-width: 0;
+}
+
+input[type="range"] {
+  accent-color: var(--accent);
+  width: 100%;
+  min-width: 10rem;
+  margin: 0.35rem 0;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+button {
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 0.42rem 0.8rem;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface);
+}
+
+button.primary:hover:not(:disabled) {
+  color: var(--surface);
+  filter: brightness(1.1);
+}
+
+button[aria-pressed="true"],
+button[aria-selected="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.diagram {
+  overflow-x: auto;
+}
+
+.diagram > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+svg text {
+  font-family: var(--font-body);
+  fill: var(--ink);
+}
+
+svg text.mono {
+  font-family: var(--font-mono);
+}
+
+.readouts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.7rem;
+}
+
+.readout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  background: var(--role-soft, var(--sunken));
+  border-left: 3px solid var(--role, var(--rule));
+  min-width: 0;
+}
+
+.readout > span {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--role, var(--muted));
+}
+
+.readout > output,
+.readout > b {
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.readout > b.big {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 650;
+  line-height: 1.1;
+}
+
+.note {
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+
+figcaption {
+  font-size: 0.9rem;
+  color: var(--muted);
+  max-width: var(--measure);
+}
+
+/* Callouts */
+
+.callout {
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius);
+  border-left: 4px solid var(--role, var(--accent));
+  background: var(--role-soft, var(--accent-soft));
+}
+
+.callout > strong:first-child {
+  display: block;
+  margin-bottom: 0.15rem;
+}
+
+.hex {
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+td.hex {
+  white-space: nowrap;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .widget svg * {
+    transition:
+      fill 0.15s,
+      stroke 0.15s,
+      opacity 0.15s;
+  }
+}

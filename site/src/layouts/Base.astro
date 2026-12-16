@@ -1,0 +1,129 @@
+---
+import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource/ibm-plex-sans/400.css";
+import "@fontsource/ibm-plex-sans/400-italic.css";
+import "@fontsource/ibm-plex-sans/500.css";
+import "@fontsource/ibm-plex-sans/600.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/500.css";
+import "../styles/global.css";
+import { tracks, url } from "../data/nav";
+
+interface Props {
+  title: string;
+  description: string;
+  /** The track the page belongs to, to mark it in the header */
+  track?: "lms" | "vault";
+}
+
+const { title, description, track } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href={url("/favicon.svg")} />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="mark" href={url("/")}>
+        <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
+          <g fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round">
+            <path d="M16 8 9 16M16 8l7 8M9 16l-3.5 8M9 16l3.5 8M23 16l-3.5 8M23 16l3.5 8"></path>
+          </g>
+          <circle cx="16" cy="8" r="3" fill="var(--public)"></circle>
+          <g fill="var(--sig)">
+            <circle cx="9" cy="16" r="2.4"></circle>
+            <circle cx="23" cy="16" r="2.4"></circle>
+          </g>
+          <g fill="var(--secret)">
+            <circle cx="5.5" cy="24" r="2"></circle>
+            <circle cx="12.5" cy="24" r="2"></circle>
+            <circle cx="19.5" cy="24" r="2"></circle>
+            <circle cx="26.5" cy="24" r="2"></circle>
+          </g>
+        </svg>
+        <span>pqSTX explained</span>
+      </a>
+      <nav aria-label="Sections">
+        {
+          tracks.map((t) => (
+            <a href={url(t.chapters[0].path)} aria-current={t.id === track ? "true" : undefined}>
+              {t.title}
+            </a>
+          ))
+        }
+      </nav>
+    </header>
+    <slot />
+    <footer class="site-footer">
+      <p>
+        pqSTX is experimental. The contracts have not been audited and are deployed only on testnet.
+      </p>
+    </footer>
+  </body>
+</html>
+
+<style>
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 1.5rem;
+    padding: 0.7rem clamp(1rem, 4vw, 2.5rem);
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.1rem;
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+
+  nav a {
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--muted);
+    text-decoration: none;
+  }
+
+  nav a:hover {
+    color: var(--ink);
+  }
+
+  nav a[aria-current] {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .site-footer {
+    margin-top: 4rem;
+    padding: 1.5rem clamp(1rem, 4vw, 2.5rem) 2.5rem;
+    border-top: 1px solid var(--rule);
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+</style>

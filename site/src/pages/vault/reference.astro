@@ -1,0 +1,196 @@
+---
+import { Code } from "astro:components";
+import CostBars from "../../components/CostBars.astro";
+import { url } from "../../data/nav";
+import Chapter from "../../layouts/Chapter.astro";
+
+const DEPLOYER = "ST1EQE9TQSR4YWVK4V03TXJ6356Q98C6HED35G2M3";
+
+const calls = `(register key)
+
+(deposit-stx amount owner)
+(deposit-ft token amount owner)
+(deposit-nft token id owner)
+
+(withdraw-stx amount recipient next-key sig)
+(withdraw-ft token amount recipient next-key sig)
+(withdraw-nft token id recipient next-key sig)
+
+(transfer-stx amount sender recipient memo next-key sig)
+(transfer-ft token amount sender recipient memo next-key sig)
+(transfer-nft token id sender recipient next-key sig)
+
+(rotate-key next-key sig)`;
+
+const commands = `cd clarity
+clarinet check       # type-check and lint the contracts
+npm install
+npm test             # run the tests on simnet
+npm run test:report  # also report coverage and costs`;
+---
+
+<Chapter path="/vault/reference/" lead="The contracts, what their calls return, what they cost and where their limits are.">
+  <h2>Contracts</h2>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>Contract</th><th>Purpose</th><th>On testnet</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>pqstx</code></td>
+          <td>Holds the assets and the keys, and is the pqSTX token</td>
+          <td><code>{DEPLOYER}.pqstx</code></td>
+        </tr>
+        <tr>
+          <td><code>lms</code></td>
+          <td>Verifies LMS signatures</td>
+          <td><code>{DEPLOYER}.lms</code></td>
+        </tr>
+        <tr>
+          <td><code>lmots</code></td>
+          <td>Verifies the one-time signature inside each LMS signature</td>
+          <td><code>{DEPLOYER}.lmots</code></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    The sources are in <code>clarity/contracts</code>. A vault's keys depend on the contract's address, so a key made
+    for one deployment does not work in another.
+  </p>
+
+  <h2>Calls</h2>
+  <Code code={calls} lang="clarity" themes={{ light: "github-light", dark: "github-dark" }} />
+  <ul>
+    <li><code>key</code> and <code>next-key</code> are 48-byte LMS public keys. <code>next-key</code> is optional except in <code>rotate-key</code>.</li>
+    <li><code>sig</code> is an LMS signature of 1,380 to 1,860 bytes.</li>
+    <li><code>sender</code> must be the caller.</li>
+    <li>Read-only: <code>get-vault</code>, <code>get-balance</code>, <code>get-ft-balance</code>, <code>get-nft-owner</code>, and the three <a href={url("/vault/messages/")}>message functions</a>.</li>
+  </ul>
+
+  <h2>Results</h2>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>Result</th><th>Meaning</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>(ok true)</code></td><td>The call did what it was asked</td></tr>
+        <tr><td><code>(ok false)</code></td><td>The signature was valid and its leaf is used up, but no asset moved</td></tr>
+        <tr><td><code>(err u100)</code></td><td>The caller already has a vault</td></tr>
+        <tr><td><code>(err u101)</code></td><td>The caller, or the owner a deposit names, has no vault</td></tr>
+        <tr><td><code>(err u102)</code></td><td>A key is malformed, or the next key is the current one</td></tr>
+        <tr><td><code>(err u103)</code></td><td>The signature is not valid</td></tr>
+        <tr><td><code>(err u104)</code></td><td>SIP-010's <code>transfer</code> was called</td></tr>
+        <tr><td><code>(err u105)</code></td><td>A transfer's <code>sender</code> is not the caller</td></tr>
+        <tr><td><code>(err u106)</code></td><td>The leaf was already used or skipped</td></tr>
+        <tr><td><code>(err u107)</code></td><td>The key's last leaf signed without naming a next key</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>A deposit also passes on any error from the token's own transfer.</p>
+  <h3>When a call returns <code>(ok false)</code></h3>
+  <ul>
+    <li>A withdrawal: the balance is too low, or the token's transfer failed.</li>
+    <li>
+      A transfer: the recipient has no vault, the recipient is the sender, the amount is zero, or the sender does not
+      have the asset.
+    </li>
+  </ul>
+
+  <h2>Costs</h2>
+  <CostBars />
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>Call</th><th class="num">Runtime</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>register</code></td><td class="num">28,000</td></tr>
+        <tr><td><code>deposit-stx</code></td><td class="num">27,000</td></tr>
+        <tr><td>A signed call, with a key of height 5</td><td class="num">540,000 to 660,000</td></tr>
+        <tr><td>For each 5 more levels of height</td><td class="num">add 15,000</td></tr>
+        <tr><td>For naming a next key in a withdrawal or transfer</td><td class="num">add 8,000</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul>
+    <li>Measured on simnet at epoch 4.1 with Clarity 7.</li>
+    <li>A withdrawal transaction is about 1.6 KB at height 5 and 2.1 KB at height 25. Most of it is the signature.</li>
+  </ul>
+
+  <h2>Limits</h2>
+  <ul>
+    <li>
+      <strong>Tokens with approvals keyed on <code>tx-sender</code> are not safe to deposit.</strong> A withdrawal calls
+      the token contract as the vault. The vault's allowances stop that contract from moving any other asset, but not
+      from approving a spender on another token the vault holds. SIP-010 and SIP-009 define no approvals, but some
+      tokens add them.
+    </li>
+    <li>
+      Balances are the amounts deposited. Tokens that take a fee on transfer or change balances on their own are not
+      supported.
+    </li>
+    <li>Deposits call the token contract as the depositor, so use post-conditions.</li>
+    <li>Assets sent to the contract without a deposit call cannot be recovered.</li>
+    <li>
+      A withdrawal or transfer of pqSTX counts as the owner sending a token, so a transaction in deny mode needs a
+      post-condition that allows it.
+    </li>
+  </ul>
+
+  <h2>Checklist for wallets</h2>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>Rule</th><th>Because</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Never sign two different messages with one leaf</td>
+          <td>Two signatures from one leaf let others forge more. Record a leaf as used before its signature leaves the device</td>
+        </tr>
+        <tr>
+          <td>Check the result of every call</td>
+          <td>A valid signature uses up its leaf even when the call returns <code>(ok false)</code></td>
+        </tr>
+        <tr>
+          <td>Treat an aborted transaction's leaf as used</td>
+          <td>The signature was published. The same transaction can be sent again, but anything else needs a later leaf</td>
+        </tr>
+        <tr>
+          <td>Replace the key while 5 to 10 leaves are left</td>
+          <td>After the last leaf there is nothing to skip to</td>
+        </tr>
+        <tr>
+          <td>Check the next key before signing</td>
+          <td>A well-formed key from a seed the wallet does not have locks the vault for good</td>
+        </tr>
+        <tr>
+          <td>Never return to a key the vault held before</td>
+          <td>The vault would start it again at leaf 0, and its leaves have already signed</td>
+        </tr>
+        <tr>
+          <td>Call the vault directly</td>
+          <td>The owner is <code>contract-caller</code>, so a call through another contract acts on that contract's vault</td>
+        </tr>
+        <tr>
+          <td>Sign <code>pqSTX</code> twice and compare before registering</td>
+          <td>The <a href={url("/vault/key-derivation/")}>key derivation</a> needs the same signature every time</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Working on the contracts</h2>
+  <p>The contracts need Clarinet 4 and Node.js:</p>
+  <Code code={commands} lang="sh" themes={{ light: "github-light", dark: "github-dark" }} />
+  <ul>
+    <li>The verifiers are tested against the RFC 9858 test vector for <code>LMS_SHA256_M24_H20</code>.</li>
+    <li>
+      The signer in <code>clarity/tests/helpers</code> exists for the tests. Neither it nor the copy that draws this
+      site's diagrams is hardened for real funds.
+    </li>
+  </ul>
+</Chapter>

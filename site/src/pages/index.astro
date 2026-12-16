@@ -1,0 +1,267 @@
+---
+import { tracks, url } from "../data/nav";
+import Base from "../layouts/Base.astro";
+
+// A tree of height 3 for the picture: the path from leaf 2 to the root
+const depth = (node: number) => Math.floor(Math.log2(node));
+const x = (node: number) => 20 + ((node - 2 ** depth(node) + 0.5) * 400) / 2 ** depth(node);
+const y = (node: number) => 40 + depth(node) * 62;
+const nodes = Array.from({ length: 15 }, (_, n) => n + 1);
+const climbed = [10, 5, 2, 1];
+const siblings = [11, 4, 3];
+const role = (node: number) =>
+  node === 1 ? "public" : climbed.includes(node) ? "calc" : siblings.includes(node) ? "sig" : "idle";
+
+const facts = [
+  { figure: "2", label: "signatures on every withdrawal: the account's, and one made from hashes alone" },
+  { figure: "48 bytes", label: "is all a vault stores of its key" },
+  { figure: "1,380 bytes", label: "in a signature from a key of the default size" },
+  { figure: "32", label: "signatures from that key, before the vault moves to the next one" },
+];
+---
+
+<Base
+  title="pqSTX explained"
+  description="How the pqSTX vault protects Stacks assets with hash-based LMS signatures, explained with interactive diagrams."
+>
+  <main>
+    <section class="hero">
+      <div class="intro">
+        <h1>A vault on Stacks that a broken account key cannot open</h1>
+        <p class="lead">
+          A large enough quantum computer could work out a Stacks account's private key from its public key. pqSTX is a
+          contract that holds STX, tokens and NFTs, and lets them out only with a second signature built from hash
+          functions.
+        </p>
+        <p>This site explains it in two independent parts. Read either one first.</p>
+      </div>
+      <svg viewBox="0 0 440 290" role="img" aria-label="A tree of hashes. One path from a leaf to the root is marked.">
+        {
+          nodes.slice(1).map((node) => (
+            <line
+              class={`edge ${climbed.includes(node) ? "up" : ""} role-${role(node)}`}
+              x1={x(node)}
+              y1={y(node)}
+              x2={x(node >> 1)}
+              y2={y(node >> 1)}
+            />
+          ))
+        }
+        {nodes.map((node) => <circle class={`node role-${role(node)}`} cx={x(node)} cy={y(node)} r={node >= 8 ? 13 : 15} />)}
+        <text x={x(1) + 26} y={y(1) + 5}>the public key</text>
+        <text x={x(10)} y={y(10) + 36} text-anchor="middle">signs once</text>
+      </svg>
+    </section>
+
+    <section class="tracks">
+      {
+        tracks.map((track) => (
+          <article>
+            <h2>
+              <a href={url(track.chapters[0].path)}>{track.title}</a>
+            </h2>
+            <p>{track.summary}</p>
+            <ol>
+              {track.chapters.map((chapter, i) => (
+                <li>
+                  <a href={url(chapter.path)}>
+                    <span class="n">{i + 1}</span>
+                    <span>
+                      <b>{chapter.title}</b>
+                      {chapter.summary}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </article>
+        ))
+      }
+    </section>
+
+    <section class="facts" aria-label="At a glance">
+      {
+        facts.map((fact) => (
+          <div>
+            <b>{fact.figure}</b>
+            <span>{fact.label}</span>
+          </div>
+        ))
+      }
+    </section>
+  </main>
+</Base>
+
+<style>
+  main {
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 0 clamp(1rem, 4vw, 2.5rem);
+    display: flex;
+    flex-direction: column;
+    gap: 3rem;
+  }
+
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 2.5rem;
+    align-items: center;
+    padding-top: 3rem;
+  }
+
+  .intro {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+  }
+
+  .hero svg {
+    width: 100%;
+    height: auto;
+  }
+
+  .edge {
+    stroke: var(--rule);
+    stroke-width: 1.5;
+  }
+
+  .edge.role-sig {
+    stroke: var(--sig);
+  }
+
+  .edge.up {
+    stroke: var(--role);
+    stroke-width: 3;
+  }
+
+  .node {
+    fill: var(--role-soft, var(--surface));
+    stroke: var(--role, var(--rule));
+    stroke-width: 2;
+  }
+
+  .node.role-sig,
+  .node.role-public {
+    fill: var(--role);
+  }
+
+  .node.role-calc {
+    stroke-dasharray: 5 3;
+  }
+
+  .hero text {
+    font-size: 14px;
+    font-weight: 500;
+    fill: var(--muted);
+  }
+
+  .tracks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  .tracks article {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    padding: 1.4rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .tracks h2 a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .tracks h2 a:hover {
+    color: var(--accent);
+  }
+
+  .tracks article > p {
+    color: var(--muted);
+  }
+
+  .tracks ol {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .tracks li {
+    margin: 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  .tracks li a {
+    display: flex;
+    gap: 0.8rem;
+    padding: 0.75rem 0.2rem;
+    color: var(--muted);
+    font-size: 0.95rem;
+    line-height: 1.45;
+    text-decoration: none;
+  }
+
+  .tracks li b {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    font-weight: 650;
+    color: var(--ink);
+  }
+
+  .tracks li a:hover b {
+    color: var(--accent);
+  }
+
+  .n {
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    line-height: 1.75;
+    color: var(--accent);
+  }
+
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 1.5rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  .facts div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .facts b {
+    font-family: var(--font-display);
+    font-size: 1.9rem;
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .facts span {
+    font-size: 0.95rem;
+    color: var(--muted);
+  }
+
+  @media (max-width: 52rem) {
+    .hero {
+      grid-template-columns: minmax(0, 1fr);
+      padding-top: 1.5rem;
+    }
+
+    .hero svg {
+      max-width: 26rem;
+    }
+  }
+</style>

@@ -1,0 +1,122 @@
+---
+import VaultMap from "../../components/VaultMap.astro";
+import TwoLocks from "../../components/widgets/TwoLocks.svelte";
+import { url } from "../../data/nav";
+import Chapter from "../../layouts/Chapter.astro";
+---
+
+<Chapter
+  path="/vault/"
+  lead="pqSTX is a contract on Stacks that holds STX, tokens and NFTs. Taking anything out needs a hash-based signature as well as the owner's ordinary transaction signature."
+>
+  <h2>The threat</h2>
+  <p>
+    A Stacks account is controlled by a secp256k1 key. A large enough quantum computer could work out that private key
+    from its public key, and the public key is on the chain as soon as the account has sent a transaction.
+  </p>
+  <p>The vault is built for this picture of the attacker:</p>
+  <ul>
+    <li>They <strong>can</strong> turn a secp256k1 public key into its private key.</li>
+    <li>Doing so is <strong>expensive</strong>. It takes a rare machine, not a graphics card.</li>
+    <li>They <strong>cannot</strong> reverse a hash function.</li>
+  </ul>
+  <p>
+    Stacks has no post-quantum accounts yet. Until it does, the vault is a place to keep assets that a broken account
+    key cannot reach.
+  </p>
+
+  <h2>Two signatures</h2>
+  <p>
+    Every call that takes an asset out of a vault, or changes its key, is checked twice. Stacks checks the transaction's
+    secp256k1 signature as it always does. Then the contract checks an LMS signature that the wallet passed in as an
+    argument.
+  </p>
+  <TwoLocks client:load />
+  <p>The vault keeps the ordinary signature, and does not replace it, for two reasons:</p>
+  <ul>
+    <li>
+      <strong>A hardware wallet still approves every withdrawal.</strong> The LMS seed lives in wallet software, which is
+      easier to steal from than a hardware device. On its own, a stolen seed opens nothing.
+    </li>
+    <li>
+      <strong>Neither scheme has to be perfect.</strong> If a flaw turns up in the LMS code, an attacker still has to
+      break secp256k1 as well.
+    </li>
+  </ul>
+
+  <h2>What a vault does</h2>
+  <VaultMap />
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>Call</th><th>Who can make it</th><th>LMS signature</th><th>Effect</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>register</code></td>
+          <td>Anyone, once</td>
+          <td>No</td>
+          <td>Opens the caller's vault with an LMS public key</td>
+        </tr>
+        <tr>
+          <td><code>deposit-stx</code>, <code>deposit-ft</code>, <code>deposit-nft</code></td>
+          <td>Anyone</td>
+          <td>No</td>
+          <td>Puts an asset in the vault of the owner it names</td>
+        </tr>
+        <tr>
+          <td><code>withdraw-stx</code>, <code>withdraw-ft</code>, <code>withdraw-nft</code></td>
+          <td>The owner</td>
+          <td>Yes</td>
+          <td>Sends an asset to any principal</td>
+        </tr>
+        <tr>
+          <td><code>transfer-stx</code>, <code>transfer-ft</code>, <code>transfer-nft</code></td>
+          <td>The owner</td>
+          <td>Yes</td>
+          <td>Moves an asset to another vault, inside the contract</td>
+        </tr>
+        <tr>
+          <td><code>rotate-key</code></td>
+          <td>The owner</td>
+          <td>Yes</td>
+          <td>Replaces the vault's key</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <ul>
+    <li>A vault belongs to the principal that registered it, and each principal has at most one.</li>
+    <li>A transfer works only if the recipient has a vault, so no asset comes to rest without a post-quantum key.</li>
+    <li>A withdrawal can go to any principal, including a native post-quantum account once Stacks has them.</li>
+  </ul>
+
+  <h2>STX in a vault is pqSTX</h2>
+  <p>
+    The contract is also a SIP-010 token. <code>deposit-stx</code> mints one pqSTX for each STX, and
+    <code>withdraw-stx</code> burns them, so a wallet shows the vault's STX as a pqSTX balance.
+  </p>
+  <ul>
+    <li>
+      SIP-010's own <code>transfer</code> always fails for pqSTX, because it has no argument for an LMS signature.
+      <code>transfer-stx</code> moves pqSTX between vaults.
+    </li>
+    <li>
+      Other tokens and NFTs in a vault are recorded by the contract and have no token of their own. Read them with
+      <code>get-ft-balance</code> and <code>get-nft-owner</code>.
+    </li>
+  </ul>
+
+  <h2>Nobody else holds a key</h2>
+  <p>The contract has no admin, no upgrade and no recovery.</p>
+  <ul>
+    <li>Anyone who could upgrade the contract could also take what is in it.</li>
+    <li>An admin key would have to be post-quantum too, or it would be the weakest lock.</li>
+    <li>If the seed that a vault's keys come from is lost, so are the vault's contents.</li>
+  </ul>
+  <div class="callout role-bad">
+    <strong>Experimental</strong>
+    The contracts have not been audited and are deployed only on testnet. See the
+    <a href={url("/vault/reference/")}>reference</a> for their limits.
+  </div>
+</Chapter>

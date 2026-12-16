@@ -1,0 +1,214 @@
+---
+import { tracks, url } from "../data/nav";
+import Base from "./Base.astro";
+
+interface Props {
+  /** The chapter's path, as in `data/nav.ts` */
+  path: string;
+  /** One or two sentences under the title */
+  lead: string;
+}
+
+const { path, lead } = Astro.props;
+const track = tracks.find((t) => t.chapters.some((c) => c.path === path));
+if (!track) throw new Error(`No chapter at ${path} in data/nav.ts`);
+const index = track.chapters.findIndex((c) => c.path === path);
+const chapter = track.chapters[index];
+const previous = track.chapters[index - 1];
+const next = track.chapters[index + 1];
+const other = tracks.find((t) => t !== track)!;
+---
+
+<Base title={`${chapter.title} · ${track.title}`} description={chapter.summary} track={track.id}>
+  <div class="shell">
+    <nav class="chapters" aria-label={track.title}>
+      <p>{track.title}</p>
+      <ol>
+        {
+          track.chapters.map((c, i) => (
+            <li>
+              <a href={url(c.path)} aria-current={c === chapter ? "page" : undefined}>
+                <span>{i + 1}</span>
+                {c.title}
+              </a>
+            </li>
+          ))
+        }
+      </ol>
+    </nav>
+    <main>
+      <header>
+        <p class="eyebrow">{track.title} · {index + 1} of {track.chapters.length}</p>
+        <h1>{chapter.title}</h1>
+        <p class="lead">{lead}</p>
+      </header>
+      <article class="prose">
+        <slot />
+      </article>
+      <nav class="pager" aria-label="Chapters">
+        {
+          previous ? (
+            <a href={url(previous.path)}>
+              <span>Previous</span>
+              {previous.title}
+            </a>
+          ) : (
+            <span />
+          )
+        }
+        {
+          next ? (
+            <a class="next" href={url(next.path)}>
+              <span>Next</span>
+              {next.title}
+            </a>
+          ) : (
+            <a class="next" href={url(other.chapters[0].path)}>
+              <span>Other section</span>
+              {other.title}
+            </a>
+          )
+        }
+      </nav>
+    </main>
+  </div>
+</Base>
+
+<style>
+  .shell {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: 2.5rem;
+    max-width: 82rem;
+    margin: 0 auto;
+    padding: 2rem clamp(1rem, 4vw, 2.5rem) 0;
+  }
+
+  .chapters {
+    position: sticky;
+    top: 5rem;
+    align-self: start;
+  }
+
+  .chapters p {
+    font-family: var(--font-display);
+    font-weight: 650;
+    margin-bottom: 0.6rem;
+  }
+
+  .chapters ol {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .chapters li {
+    margin: 0;
+  }
+
+  .chapters a {
+    display: flex;
+    gap: 0.6rem;
+    padding: 0.4rem 0.6rem;
+    border-radius: 6px;
+    font-size: 0.95rem;
+    line-height: 1.35;
+    color: var(--muted);
+    text-decoration: none;
+  }
+
+  .chapters a span {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    line-height: 1.6;
+  }
+
+  .chapters a:hover {
+    color: var(--ink);
+  }
+
+  .chapters a[aria-current] {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  main {
+    min-width: 0;
+  }
+
+  main > header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    max-width: var(--measure);
+    margin-bottom: 2rem;
+  }
+
+  .eyebrow {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .pager {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    max-width: var(--wide);
+    margin-top: 3.5rem;
+  }
+
+  .pager a {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--surface);
+    font-family: var(--font-display);
+    font-weight: 650;
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .pager a:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .pager a span {
+    font-family: var(--font-body);
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .pager .next {
+    text-align: right;
+  }
+
+  @media (max-width: 56rem) {
+    .shell {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.2rem;
+      padding-top: 1.2rem;
+    }
+
+    .chapters {
+      position: static;
+    }
+
+    .chapters ol {
+      flex-direction: row;
+      flex-wrap: wrap;
+    }
+
+    .chapters a {
+      border: 1px solid var(--rule);
+    }
+  }
+</style>

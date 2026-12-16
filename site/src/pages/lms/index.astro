@@ -1,0 +1,104 @@
+---
+import Legend from "../../components/Legend.astro";
+import ChainWalk from "../../components/widgets/ChainWalk.svelte";
+import HashAvalanche from "../../components/widgets/HashAvalanche.svelte";
+import { url } from "../../data/nav";
+import Chapter from "../../layouts/Chapter.astro";
+---
+
+<Chapter
+  path="/lms/"
+  lead="LMS makes signatures out of a hash function and nothing else. This chapter shows why that matters, and how a row of hashes can sign a single digit."
+>
+  <h2>Why build signatures from hashes</h2>
+  <p>
+    Stacks and Bitcoin sign transactions with secp256k1, an elliptic curve. Its security rests on one mathematical
+    problem, and Shor's algorithm solves that problem on a large enough quantum computer. Nobody has built one yet, but
+    a signature scheme has to stay safe for as long as the funds it guards.
+  </p>
+  <p>
+    A hash function has no such structure to attack. The best known quantum attack on it is Grover's search, which
+    halves the number of bits of security and no more.
+  </p>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th></th><th>secp256k1</th><th>LMS, as used here</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Security rests on</td>
+          <td>The discrete logarithm of an elliptic curve</td>
+          <td>A hash function being hard to reverse</td>
+        </tr>
+        <tr>
+          <td>Best quantum attack</td>
+          <td>Shor's algorithm: the private key from the public key</td>
+          <td>Grover's search: a square-root speedup</td>
+        </tr>
+        <tr>
+          <td>Security against a quantum computer</td>
+          <td>None</td>
+          <td>96 bits</td>
+        </tr>
+        <tr>
+          <td>Signatures from one key</td>
+          <td>Unlimited</td>
+          <td>32 to 33,554,432, chosen when the key is made</td>
+        </tr>
+        <tr>
+          <td>Signature size</td>
+          <td>65 bytes</td>
+          <td>1,380 to 1,860 bytes</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    The last two rows are the price. LMS signatures are large, and a key can make only a set number of them. The rest of
+    this section explains where both limits come from.
+  </p>
+
+  <h2>What a hash function does</h2>
+  <p>A hash function turns any input into a short, fixed-size output. Three properties make it useful here:</p>
+  <ul>
+    <li>The same input always gives the same output.</li>
+    <li>Any change to the input gives an unrelated output.</li>
+    <li>Nobody can go backward from an output to an input that produces it.</li>
+  </ul>
+  <p>
+    LMS here uses SHA-256 and keeps the first 24 bytes of each result, which is 192 bits. Try it:
+  </p>
+  <HashAvalanche client:load />
+
+  <h2>A chain of hashes</h2>
+  <p>
+    Take a secret random value and hash it. Hash the result, and keep going for 15 steps. That gives a chain of 16
+    values, numbered 0 to 15. Publish only the last one.
+  </p>
+  <p>Now the chain can sign one digit from 0 to 15:</p>
+  <ol>
+    <li><strong>To sign the digit <em>d</em></strong>, reveal value <em>d</em> of the chain.</li>
+    <li>
+      <strong>To verify</strong>, hash the revealed value 15 − <em>d</em> more times and compare the result with the
+      published end.
+    </li>
+  </ol>
+  <p>
+    Only the signer could have produced value <em>d</em>, because getting there from the published end would mean
+    hashing backward.
+  </p>
+  <Legend />
+  <ChainWalk client:load />
+
+  <h2>The gap this leaves</h2>
+  <p>
+    A chain protects in one direction only. Someone who sees the signature for 6 can hash it once more and present a
+    valid signature for 7, or for any digit up to 15. So one chain alone lets a forger raise the digit, though never
+    lower it.
+  </p>
+  <p>
+    The <a href={url("/lms/one-time-signatures/")}>next chapter</a> closes that gap with a checksum, and puts 51 chains
+    together to sign a whole message.
+  </p>
+</Chapter>

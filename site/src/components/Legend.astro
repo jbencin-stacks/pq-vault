@@ -1,0 +1,23 @@
+---
+// The four roles a value can have. Every diagram on the site uses these
+// colors for them.
+---
+
+<p class="legend" aria-label="What the colors mean">
+  <span class="chip role-secret">Secret</span>
+  <span class="chip role-sig">In the signature</span>
+  <span class="chip role-calc">Anyone can compute it</span>
+  <span class="chip role-public">Public key</span>
+</p>
+
+<style>
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.1rem;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+</style>

@@ -1,0 +1,124 @@
+---
+import Legend from "../../components/Legend.astro";
+import MerkleTree from "../../components/widgets/MerkleTree.svelte";
+import SignatureMap from "../../components/widgets/SignatureMap.svelte";
+import Chapter from "../../layouts/Chapter.astro";
+---
+
+<Chapter
+  path="/lms/merkle-tree/"
+  lead="A one-time key signs one message. LMS ties 32 or more of them to a single 48-byte public key with a Merkle tree."
+>
+  <h2>One root for many keys</h2>
+  <p>
+    Publishing a separate public key for every signature would not be practical. A Merkle tree lets one short value
+    stand for all of them:
+  </p>
+  <ol>
+    <li>Make 32 one-time keys. All of them come from one secret seed, so only the seed needs storing.</li>
+    <li>Hash each one-time public key. These 32 hashes are the leaves of the tree.</li>
+    <li>Hash the leaves in pairs, then those results in pairs, until one hash is left: the root.</li>
+    <li>Publish the root. It is the public key.</li>
+  </ol>
+  <p>
+    To sign, pick a leaf that has never signed. The signature is that leaf's one-time signature, plus the hashes a
+    verifier needs to get from the leaf to the root.
+  </p>
+  <Legend />
+  <MerkleTree client:load />
+
+  <h2>What the verifier does</h2>
+  <ol>
+    <li>Hash the message and split the hash into 51 digits.</li>
+    <li>Finish each of the 51 chains from the value in the signature.</li>
+    <li>Hash the 51 chain ends. This is the one-time public key the signature claims.</li>
+    <li>Hash that into a leaf.</li>
+    <li>Hash the leaf with its sibling from the signature, then that result with the next sibling, up to the top.</li>
+    <li>Accept if the result is the root in the public key.</li>
+  </ol>
+  <p>
+    The verifier never sees the other 31 one-time keys. The sibling hashes stand in for them, and a forger cannot make
+    up siblings that lead to the right root without reversing a hash.
+  </p>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>Hash</th><th>Input</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Leaf, node <code>r</code></td>
+          <td><code>I || r || 0x8282 || one-time public key</code></td>
+        </tr>
+        <tr>
+          <td>Node <code>r</code> above the leaves</td>
+          <td><code>I || r || 0x8383 || left child || right child</code></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Nodes are numbered from the root, which is node 1. The children of node <code>r</code> are nodes <code>2r</code> and
+    <code>2r + 1</code>, so in a tree of height 5 the leaves are nodes 32 to 63.
+  </p>
+
+  <h2>What is in a signature</h2>
+  <p>
+    A signature is 1,260 bytes plus 24 for each level of the tree. Almost all of it is the 51 chain values of the
+    one-time signature.
+  </p>
+  <SignatureMap client:load />
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Parameter set</th>
+          <th class="num">Height</th>
+          <th class="num">Signatures</th>
+          <th class="num">Signature bytes</th>
+          <th class="num">Hashes to make the key</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code>LMS_SHA256_M24_H5</code></td><td class="num">5</td><td class="num">32</td><td class="num">1,380</td><td class="num">26 thousand</td></tr>
+        <tr><td><code>LMS_SHA256_M24_H10</code></td><td class="num">10</td><td class="num">1,024</td><td class="num">1,500</td><td class="num">840 thousand</td></tr>
+        <tr><td><code>LMS_SHA256_M24_H15</code></td><td class="num">15</td><td class="num">32,768</td><td class="num">1,620</td><td class="num">27 million</td></tr>
+        <tr><td><code>LMS_SHA256_M24_H20</code></td><td class="num">20</td><td class="num">1,048,576</td><td class="num">1,740</td><td class="num">860 million</td></tr>
+        <tr><td><code>LMS_SHA256_M24_H25</code></td><td class="num">25</td><td class="num">33,554,432</td><td class="num">1,860</td><td class="num">27 billion</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>The signer has to keep count</h2>
+  <p>
+    Everything rests on no leaf signing twice. So the signer must remember, for the whole life of the key, which leaves
+    have been used. This is what makes LMS a <em>stateful</em> scheme, and it is the main hazard in using it:
+  </p>
+  <ul>
+    <li>A wallet restored from an old backup may think a used leaf is still fresh.</li>
+    <li>Two copies of a wallet that sign independently will pick the same leaf.</li>
+    <li>A signature that was made but never sent still used its leaf.</li>
+  </ul>
+  <p>When the last leaf has signed, the key is finished and a new one has to take its place.</p>
+
+  <h2>Parameters and standards</h2>
+  <div class="table-scroll">
+    <table>
+      <tbody>
+        <tr><td>Hash</td><td>SHA-256, truncated to 192 bits</td></tr>
+        <tr><td>One-time signature</td><td><code>LMOTS_SHA256_N24_W4</code>: 51 chains of 15 steps</td></tr>
+        <tr><td>Tree</td><td><code>LMS_SHA256_M24_H5</code> to <code>LMS_SHA256_M24_H25</code></td></tr>
+        <tr><td>Public key</td><td>48 bytes: tree type, one-time type, <code>I</code>, root</td></tr>
+        <tr><td>Signature</td><td>1,260 + 24 × height bytes</td></tr>
+        <tr><td>Security</td><td>192 bits against classical computers, 96 bits against quantum computers</td></tr>
+        <tr>
+          <td>Specified in</td>
+          <td>
+            <a href="https://www.rfc-editor.org/rfc/rfc8554">RFC 8554</a> for LMS and LM-OTS, and
+            <a href="https://www.rfc-editor.org/rfc/rfc9858">RFC 9858</a> for the 192-bit parameter sets
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</Chapter>
