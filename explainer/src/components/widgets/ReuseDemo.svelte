@@ -36,7 +36,7 @@
 <figure class="widget">
   <div class="widget-title">
     <strong>One key, more than one message</strong>
-    <span>Leaf 0 of the demo key</span>
+    <span>The demo's first one-time key</span>
   </div>
   <div class="messages">
     {#each messages as _, n}

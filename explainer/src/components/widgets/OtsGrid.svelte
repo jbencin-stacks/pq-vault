@@ -40,7 +40,7 @@
 <figure class="widget">
   <div class="widget-title">
     <strong>One key: made, used to sign, and checked</strong>
-    <span>Leaf 0 of the demo key</span>
+    <span>The demo's first one-time key</span>
   </div>
   <div class="controls">
     <div class="field">

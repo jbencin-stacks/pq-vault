@@ -79,15 +79,17 @@ import Chapter from "../../layouts/Chapter.astro";
     </table>
   </div>
   <ul>
-    <li><code>I</code> is a 16-byte identifier of the tree that the key belongs to.</li>
-    <li><code>q</code> is the key's number in that tree.</li>
+    <li><code>I</code> is a 16-byte identifier that a set of one-time keys shares.</li>
+    <li><code>q</code> is this key's number within the set.</li>
     <li>
       <code>C</code> is a 24-byte randomizer that the signer picks and puts in the signature, so nobody can predict the
       message hash ahead of time.
     </li>
   </ul>
   <p>
-    Because each hash names its tree, key, chain and step, work spent attacking one hash is no help against any other.
+    Together <code>I</code> and <code>q</code> name one key out of all the one-time keys there are. The
+    <a href={url("/lms/merkle-tree/")}>next chapter</a> shows what a set of keys is for. Because each hash names its
+    key, chain and step, work spent attacking one hash is no help against any other.
   </p>
 
   <h2>Why only once</h2>
