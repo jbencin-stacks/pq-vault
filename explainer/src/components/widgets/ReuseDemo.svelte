@@ -25,7 +25,6 @@
 
   function cell(i: number, j: number) {
     if (rows.some((row) => row[i] === j)) return "signed";
-    if (j === MAX_DIGIT) return "end";
     return j < low[i] ? "secret" : "open";
   }
 
@@ -131,10 +130,6 @@
 
   .cell.open {
     fill: var(--calc-soft);
-  }
-
-  .cell.end {
-    fill: var(--public);
   }
 
   .cell.signed {

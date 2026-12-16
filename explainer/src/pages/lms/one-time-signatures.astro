@@ -1,5 +1,4 @@
 ---
-import Legend from "../../components/Legend.astro";
 import ChecksumDemo from "../../components/widgets/ChecksumDemo.svelte";
 import OtsGrid from "../../components/widgets/OtsGrid.svelte";
 import ReuseDemo from "../../components/widgets/ReuseDemo.svelte";
@@ -39,11 +38,23 @@ import Chapter from "../../layouts/Chapter.astro";
   </p>
 
   <h2>A whole signature</h2>
+  <p>A one-time key is 51 chains, used in three steps:</p>
+  <ol>
+    <li>
+      <strong>Make the key.</strong> Walk every chain from its secret start to its end, then hash the 51 ends together.
+      That one 24-byte hash is the one-time public key.
+    </li>
+    <li><strong>Sign.</strong> Hash the message, and reveal the value on each chain that its digit points to.</li>
+    <li>
+      <strong>Verify.</strong> Finish every chain from the revealed value, hash the 51 ends, and compare the result with
+      the public key.
+    </li>
+  </ol>
   <p>
-    Each column below is one chain, with its secret start at the bottom and its public end at the top. The signature is
-    the one value from each column that the message's digits point to.
+    The <a href={url("/lms/")}>last chapter</a> published the end of its one chain. Publishing 51 ends would take 1,224
+    bytes, so LM-OTS publishes a hash of them. A verifier loses nothing by this, because finishing the chains gives the
+    ends anyway.
   </p>
-  <Legend />
   <OtsGrid client:load />
   <p>Three hashes are involved, and every one of them also takes in where it is being used:</p>
   <div class="table-scroll">
