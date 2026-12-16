@@ -66,18 +66,18 @@ import Chapter from "../../layouts/Chapter.astro";
       </thead>
       <tbody>
         <tr>
-          <td>Start of chain <code>i</code></td>
+          <td>Value 0 of chain <code>i</code>, its start</td>
           <td><code>I || q || i || 0xff || SEED</code></td>
           <td class="secret">✓</td>
         </tr>
         <tr>
-          <td>Step <code>j</code> of chain <code>i</code></td>
-          <td><code>I || q || i || j || value</code></td>
+          <td>Value <code>j + 1</code> of chain <code>i</code></td>
+          <td><code>I || q || i || j || value[j]</code></td>
           <td class="secret">✓ if below the value in the signature</td>
         </tr>
         <tr>
           <td>One-time public key</td>
-          <td><code>I || q || 0x8080 || end[0] || ... || end[50]</code></td>
+          <td><code>I || q || 0x8080 || end[0] || ... || end[50]</code>, where a chain's end is its value 15</td>
           <td></td>
         </tr>
         <tr>
