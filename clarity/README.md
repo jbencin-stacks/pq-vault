@@ -292,7 +292,7 @@ These hold for withdrawals, transfers and `rotate-key` alike.
 
 ## Costs
 
-Measured on simnet at epoch 4.0 with Clarity 6:
+Measured on simnet at epoch 4.1 with Clarity 7:
 
 | Call | Runtime |
 |---|---|
