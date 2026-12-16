@@ -16,7 +16,7 @@ export const lms: Track = {
     {
       path: "/lms/",
       title: "Signing with a hash function",
-      summary: "Why hashes survive quantum computers, and how a chain of them signs one digit.",
+      summary: "Why hashes are a safer base than elliptic curves, and how a chain of them signs one digit.",
     },
     {
       path: "/lms/one-time-signatures/",

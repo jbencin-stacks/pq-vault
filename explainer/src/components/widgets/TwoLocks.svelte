@@ -25,7 +25,7 @@
   <div class="controls">
     <label class="check" for="locks-account">
       <input id="locks-account" type="checkbox" bind:checked={account} />
-      Your account's secp256k1 key, worked out by a quantum computer
+      Your account's ECDSA key, worked out from its public key
     </label>
     <label class="check" for="locks-lms">
       <input id="locks-lms" type="checkbox" bind:checked={lms} />
@@ -43,7 +43,7 @@
       <rect class="vault" x="20" y="16" width="536" height="178" rx="14" />
       <text class="title" x="40" y="44">The vault checks two signatures</text>
 
-      {#each [{ x: 40, broken: account, name: "Transaction signature", detail: "secp256k1, your account" }, { x: 302, broken: lms, name: "LMS signature", detail: "hashes only" }] as lock}
+      {#each [{ x: 40, broken: account, name: "Transaction signature", detail: "ECDSA, your account" }, { x: 302, broken: lms, name: "LMS signature", detail: "hashes only" }] as lock}
         <g class="lock" class:broken={lock.broken}>
           <rect class="card" x={lock.x} y="62" width="238" height="112" rx="10" />
           <path class="shackle" d={lock.broken ? `M${lock.x + 26} 104 v-14 a13 13 0 0 1 26 0 v4` : `M${lock.x + 26} 112 v-14 a13 13 0 0 1 26 0 v14`} />

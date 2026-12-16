@@ -12,18 +12,37 @@ import Chapter from "../../layouts/Chapter.astro";
 >
   <h2>Why build signatures from hashes</h2>
   <p>
-    Stacks and Bitcoin sign transactions with secp256k1, an elliptic curve. Its security rests on one mathematical
-    problem, and Shor's algorithm solves that problem on a large enough quantum computer. Nobody has built one yet, but
-    a signature scheme has to stay safe for as long as the funds it guards.
+    Stacks, Bitcoin, Ethereum and many other chains sign transactions with ECDSA on secp256k1, a 256-bit elliptic
+    curve. Its security rests on one mathematical problem: finding a discrete logarithm on the curve. That problem is
+    under pressure from two sides:
+  </p>
+  <ul>
+    <li>
+      <strong>Quantum computers.</strong> Shor's algorithm solves it outright. No machine large enough to run it exists
+      yet, but <a href="https://doi.org/10.6028/NIST.IR.8547">NIST</a> already deprecates ECDSA at every key size after 2030 and disallows it after
+      2035.
+    </li>
+    <li>
+      <strong>Ordinary computers.</strong> In December 2026,
+      <a href="https://www.anthropic.com/news/joint-statement-cryptography">Anthropic and OpenAI said</a> that their researchers, testing unreleased models, had found
+      weaknesses in "some of the cryptography that protects the internet". They have not published the methods or named
+      the algorithms. Press reports say the findings concern elliptic curves, and the NSA now tells operators to look
+      for any curve other than P-384 or P-521, which leaves out every 256-bit curve.
+    </li>
+  </ul>
+  <p>
+    The best attacks on ordinary computers are not public, so nobody outside those labs knows how practical they are.
+    The ones that have been published are not practical against a 256-bit curve.
   </p>
   <p>
-    A hash function has no such structure to attack. The best known quantum attack on it is Grover's search, which
-    halves the number of bits of security and no more.
+    A signature scheme has to stay safe for as long as the funds it guards, and ECDSA on a 256-bit curve is no longer
+    considered safe to build on. A hash function has no such mathematical structure to attack. The best known quantum
+    attack on it is Grover's search, which halves the number of bits of security and no more.
   </p>
   <div class="table-scroll">
     <table>
       <thead>
-        <tr><th></th><th>secp256k1</th><th>LMS, as used here</th></tr>
+        <tr><th></th><th>ECDSA on secp256k1</th><th>LMS, as used here</th></tr>
       </thead>
       <tbody>
         <tr>
@@ -35,6 +54,11 @@ import Chapter from "../../layouts/Chapter.astro";
           <td>Best quantum attack</td>
           <td>Shor's algorithm: the private key from the public key</td>
           <td>Grover's search: a square-root speedup</td>
+        </tr>
+        <tr>
+          <td>Security against an ordinary computer</td>
+          <td>128 bits by the best published attack. Unpublished ones may do better</td>
+          <td>192 bits</td>
         </tr>
         <tr>
           <td>Security against a quantum computer</td>
