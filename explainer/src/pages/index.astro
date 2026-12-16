@@ -78,16 +78,17 @@ const facts = [
           </tbody>
         </table>
       </div>
-      <p>
-        pqSTX adds a second signature, LMS, which is built from a hash function and nothing else. Neither threat touches
-        it.
-      </p>
     </section>
 
     <section class="guide">
       <div class="guide-head">
-        <h2>How <em>pqSTX</em> works</h2>
-        <p>Two independent parts. Read either one first.</p>
+        <h2>Introducing <em>pqSTX</em></h2>
+        <p>
+          pqSTX is a Clarity contract that forces every transaction that moves its assets to carry a second signature,
+          LMS, which is built from a hash function and nothing else. There are no known feasible quantum or classical
+          attacks against it.
+        </p>
+        <p>Here we explain pqSTX in two independent parts. Read either one first.</p>
       </div>
       <div class="tracks">
       {
@@ -232,11 +233,11 @@ const facts = [
   .guide-head {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 1.1rem;
   }
 
   .guide-head p {
-    color: var(--muted);
+    max-width: var(--measure);
   }
 
   .tracks {
