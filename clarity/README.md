@@ -154,8 +154,8 @@ replacement in regular use.
 
 ### Messages
 
-Each call signs the consensus encoding of a tuple, which a read-only function
-returns:
+Each call signs the Clarity serialization of a tuple, which a read-only
+function returns:
 
 ```clarity
 (withdrawal-message owner key-index asset token amount recipient next-key)
@@ -197,8 +197,23 @@ with the deployed contract. In short:
 2. Sign `pqSTX` with it as a text message, with the nonce of RFC 6979 and the
    lower `s`. The digest is
    `SHA256("\x17Stacks Signed Message:\n" || 0x05 || "pqSTX")`.
-3. Hash with `SHAKE256(r || s || chain || vault || owner, 320)`, for 40 bytes
-   of output.
+3. Hash with `SHAKE256(input, 320)`, for 40 bytes of output. `input` is the
+   Clarity serialization of this tuple:
+
+   ```clarity
+   {signature: r || s, chain: chain, vault: vault, owner: owner}
+   ```
+
+   | Field | Type | Value |
+   |---|---|---|
+   | `signature` | `(buff 64)` | `r`, then `s`: 32 bytes each, big-endian, without the recovery ID |
+   | `chain` | `uint` | The chain ID |
+   | `vault` | `principal` | The `pqstx` contract |
+   | `owner` | `principal` | The vault's owner |
+
+   Clarity serialization is what `to-consensus-buff?` returns, and SIP-005
+   specifies it.
+
 4. The first 24 bytes are the seed of the tree and the last 16 are its `I`,
    for RFC 8554 appendix A.
 
@@ -216,18 +231,24 @@ The seed phrase is public. Never use it to secure funds.
 | Path | `m/5757'/20561'/0'/0'/0'` |
 | Private key | `5583e7e00b54e777bd64cc9a8b6ac8f532f93aa912f6306bccc41705628ec042` |
 | Digest of `pqSTX` | `946f3253d6d334b12cf3d3353e7f6e8c288b1bc53e592b8d9643f13d41d696a7` |
-| `r` | `406fbe8c7cf738e2052033ce9e066aaa3808d4a56bf327dfe6a47cbfe1bb71be` |
-| `s` | `15f792999928b1743bda8678a4bb7cee8aa09e67fbdd3b46097654b50159f2eb` |
-| `chain` | `80000000` |
-| `vault` | `ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM.pqstx`, hashed as `061a6d78de7b0625dfbfc16c3a8a5735f6dc3dc3f2ce057071737478` |
-| `owner` | `ST1SJ3DTE5DN7X54YDH5D64R3BCB6A2AG2ZQ8YPD5`, hashed as `051a7321b74e2b6a7e949e6c4ad313035b1665095017` |
-| Seed | `206d371498b743e02e928f358897b2c35d49707e025a7bb7` |
-| `I` | `d3d34e1cffb29f5c1f4400b9016b7f38` |
-| Public key, height 5 | `0000000a00000007d3d34e1cffb29f5c1f4400b9016b7f386a299cd45236dfc9ea9e8bbbdfd0ef2791257912ec6ce4be` |
-| Public key at `key_index` 1 | `0000000a000000071e3321357631c87020ded1ece17d5f4ec426831354928afd60cfc0a39aeae87ac2ce354773925b1a` |
+| Seed | `2eb1b324b40a1fd7b98a685a2a61a67ff920628292a8006e` |
+| `I` | `a98f69ec2fbc31137ae29e7ea57d4bb6` |
+| Public key, height 5 | `0000000a00000007a98f69ec2fbc31137ae29e7ea57d4bb63cd85f780f37b1eec982555e01c26df11ec80abb9d278c32` |
+| Public key at `key_index` 1 | `0000000a00000007c67fbe0afa0526de793f98e31fc91a566beae863ecfa2214616ef6d91628294c3c7f2502a1dc23f0` |
 
-RFC 6979 gives a high `s` for this key, so `s` above is `n - s`. A wallet that
-skips `s = min(s, n - s)` gets a different seed.
+The tuple that is hashed, where `signature` is `r` and then `s`:
+
+```clarity
+{
+  signature: 0x406fbe8c7cf738e2052033ce9e066aaa3808d4a56bf327dfe6a47cbfe1bb71be15f792999928b1743bda8678a4bb7cee8aa09e67fbdd3b46097654b50159f2eb,
+  chain: u2147483648,
+  vault: 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM.pqstx,
+  owner: 'ST1SJ3DTE5DN7X54YDH5D64R3BCB6A2AG2ZQ8YPD5
+}
+```
+
+RFC 6979 gives a high `s` for this key, so the `s` in `signature` is `n - s`.
+A wallet that skips `s = min(s, n - s)` gets a different seed.
 
 ## What a wallet must get right
 
@@ -275,7 +296,7 @@ Measured on simnet at epoch 4.0 with Clarity 6:
 
 | Call | Runtime |
 |---|---|
-| `register` | 27,000 |
+| `register` | 28,000 |
 | `deposit-stx` | 27,000 |
 | `withdraw-*`, `transfer-*` and `rotate-key`, with a key of height 5 | 540,000 to 660,000 |
 | For each 5 more levels of height | add 15,000 |

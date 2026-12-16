@@ -46,7 +46,7 @@
         ;; `byte - 15 * high`.
         (digits (- (fold + bytes u0) (* u15 (fold + (map / bytes SIXTEENS) u0))))
         (sum (* u16 (- u720 digits))))
-    ;; A uint's consensus encoding is a type byte and 16 big-endian bytes.
+    ;; A uint's Clarity serialization is a type byte and 16 big-endian bytes.
     (unwrap-panic (as-max-len?
       (unwrap-panic (slice? (unwrap-panic (to-consensus-buff? sum)) u15 u17))
       u2))))

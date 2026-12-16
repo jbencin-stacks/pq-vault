@@ -1,6 +1,6 @@
 import { Cl } from "@stacks/transactions";
 import { describe, expect, it } from "vitest";
-import { context, deriveTree, messageHash, secrets, signature, signingKey, Vault } from "./helpers/derive";
+import { deriveTree, hashInput, messageHash, secrets, signature, signingKey, Vault } from "./helpers/derive";
 
 const deployer = simnet.deployer;
 const alice = simnet.getAccounts().get("wallet_1")!;
@@ -26,8 +26,8 @@ const VAULT: Vault = {
 describe("the test vector", () => {
   const key = signingKey(MNEMONIC, VAULT.account, VAULT.keyIndex);
   const sig = signature(key);
-  const ctx = context(VAULT.chainId, VAULT.vault, VAULT.owner);
-  const { seed, i } = secrets(sig, ctx);
+  const input = hashInput(sig, VAULT.chainId, VAULT.vault, VAULT.owner);
+  const { seed, i } = secrets(input);
 
   it("is for the vault contract and an owner of these tests", () => {
     expect(VAULT.vault).toBe(`${deployer}.pqstx`);
@@ -46,28 +46,35 @@ describe("the test vector", () => {
     );
   });
 
-  it("encodes the chain, the vault contract and the owner", () => {
-    expect(toHex(ctx)).toBe(
-      "80000000" +
-        "061a6d78de7b0625dfbfc16c3a8a5735f6dc3dc3f2ce057071737478" +
-        "051a7321b74e2b6a7e949e6c4ad313035b1665095017",
+  it("hashes the Clarity serialization of a tuple", () => {
+    expect(toHex(input)).toBe(
+      "0c00000004" +
+        `05${toHex(Buffer.from("chain"))}0100000000000000000000000080000000` +
+        `05${toHex(Buffer.from("owner"))}051a7321b74e2b6a7e949e6c4ad313035b1665095017` +
+        `09${toHex(Buffer.from("signature"))}0200000040${toHex(sig)}` +
+        `05${toHex(Buffer.from("vault"))}061a6d78de7b0625dfbfc16c3a8a5735f6dc3dc3f2ce057071737478`,
     );
   });
 
-  it("hashes the signature and the context into the seed and I", () => {
-    expect(toHex(seed)).toBe("206d371498b743e02e928f358897b2c35d49707e025a7bb7");
-    expect(toHex(i)).toBe("d3d34e1cffb29f5c1f4400b9016b7f38");
+  it("hashes what to-consensus-buff? gives for that tuple", () => {
+    const tuple = `{signature: 0x${toHex(sig)}, chain: u${VAULT.chainId}, vault: '${VAULT.vault}, owner: '${VAULT.owner}}`;
+    expect(simnet.execute(`(to-consensus-buff? ${tuple})`).result).toBeSome(Cl.buffer(input));
+  });
+
+  it("hashes the tuple into the seed and I", () => {
+    expect(toHex(seed)).toBe("2eb1b324b40a1fd7b98a685a2a61a67ff920628292a8006e");
+    expect(toHex(i)).toBe("a98f69ec2fbc31137ae29e7ea57d4bb6");
   });
 
   it("builds the tree of height 5", () => {
     expect(toHex(deriveTree(MNEMONIC, VAULT).publicKey())).toBe(
-      "0000000a00000007d3d34e1cffb29f5c1f4400b9016b7f386a299cd45236dfc9ea9e8bbbdfd0ef2791257912ec6ce4be",
+      "0000000a00000007a98f69ec2fbc31137ae29e7ea57d4bb63cd85f780f37b1eec982555e01c26df11ec80abb9d278c32",
     );
   });
 
   it("gives another tree for the key that replaces it", () => {
     expect(toHex(deriveTree(MNEMONIC, { ...VAULT, keyIndex: 1 }).publicKey())).toBe(
-      "0000000a000000071e3321357631c87020ded1ece17d5f4ec426831354928afd60cfc0a39aeae87ac2ce354773925b1a",
+      "0000000a00000007c67fbe0afa0526de793f98e31fc91a566beae863ecfa2214616ef6d91628294c3c7f2502a1dc23f0",
     );
   });
 });

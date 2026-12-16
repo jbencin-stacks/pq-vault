@@ -1155,7 +1155,7 @@ describe("pqSTX", () => {
 });
 
 describe("withdrawal-message", () => {
-  it("is the consensus encoding of the withdrawal, the vault contract and the chain", () => {
+  it("is the Clarity serialization of the withdrawal, the vault contract and the chain", () => {
     for (const nextKey of [Cl.none(), Cl.some(publicKey(alice, 6))]) {
       const { result } = simnet.callReadOnlyFn(
         "pqstx",
@@ -1180,7 +1180,7 @@ describe("withdrawal-message", () => {
 });
 
 describe("transfer-message", () => {
-  it("is the consensus encoding of the transfer, the vault contract and the chain", () => {
+  it("is the Clarity serialization of the transfer, the vault contract and the chain", () => {
     const memo = Cl.some(Cl.bufferFromAscii("invoice 7"));
     for (const nextKey of [Cl.none(), Cl.some(publicKey(alice, 6))]) {
       const { result } = simnet.callReadOnlyFn(
@@ -1216,7 +1216,7 @@ describe("transfer-message", () => {
 });
 
 describe("rotation-message", () => {
-  it("is the consensus encoding of the next key, the vault contract and the chain", () => {
+  it("is the Clarity serialization of the next key, the vault contract and the chain", () => {
     const args = [Cl.principal(alice), Cl.uint(5), publicKey(alice, 6)];
     const { result } = simnet.callReadOnlyFn("pqstx", "rotation-message", args, alice);
     const expected = Cl.tuple({

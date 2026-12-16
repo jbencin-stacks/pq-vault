@@ -32,7 +32,7 @@
   (unwrap-panic (slice?
     (sha256 (concat
       i
-      ;; The parent's number as four bytes. A uint's consensus encoding is a
+      ;; The parent's number as four bytes. A uint's Clarity serialization is a
       ;; type byte and 16 big-endian bytes.
       (unwrap-panic (slice? (unwrap-panic (to-consensus-buff? (/ node u2))) u13 u17))
       D_INTR

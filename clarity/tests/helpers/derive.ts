@@ -41,13 +41,23 @@ export function signature(privateKey: Uint8Array) {
   return Uint8Array.from(Buffer.from(rsv, "hex").subarray(0, 64));
 }
 
-/** What ties a tree to one vault: `chain || vault || owner`. */
-export const context = (chainId: number, vault: string, owner: string) =>
-  concat(u32(chainId), serializeCVBytes(Cl.principal(vault)), serializeCVBytes(Cl.principal(owner)));
+/**
+ * What SHAKE256 hashes: the Clarity serialization of the tuple
+ * `{signature: r || s, chain: chain, vault: vault, owner: owner}`.
+ */
+export const hashInput = (sig: Uint8Array, chainId: number, vault: string, owner: string) =>
+  serializeCVBytes(
+    Cl.tuple({
+      signature: Cl.buffer(sig),
+      chain: Cl.uint(chainId),
+      vault: Cl.principal(vault),
+      owner: Cl.principal(owner),
+    }),
+  );
 
-/** The 24-byte seed and the 16-byte `I` of a tree: SHAKE256 of signature and context. */
-export function secrets(sig: Uint8Array, ctx: Uint8Array) {
-  const out = createHash("shake256", { outputLength: 40 }).update(concat(sig, ctx)).digest();
+/** The 24-byte seed and the 16-byte `I` of a tree: 40 bytes of SHAKE256 of `hashInput`. */
+export function secrets(input: Uint8Array) {
+  const out = createHash("shake256", { outputLength: 40 }).update(input).digest();
   return { seed: Uint8Array.from(out.subarray(0, 24)), i: Uint8Array.from(out.subarray(24)) };
 }
 
@@ -65,6 +75,6 @@ export type Vault = {
 /** The tree of height `height` that holds a vault's key number `keyIndex`. */
 export function deriveTree(mnemonic: string, v: Vault, height = 5) {
   const sig = signature(signingKey(mnemonic, v.account, v.keyIndex));
-  const { seed, i } = secrets(sig, context(v.chainId, v.vault, v.owner));
+  const { seed, i } = secrets(hashInput(sig, v.chainId, v.vault, v.owner));
   return new Tree(seed, i, height);
 }

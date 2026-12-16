@@ -45,8 +45,10 @@
 ;;    Stacks Ledger app sign text. They hash a fixed prefix and the length
 ;;    of the text before the text itself, so the digest is
 ;;    `SHA256("\x17Stacks Signed Message:\n" || 0x05 || "pqSTX")`.
-;; 4. Hash with `SHAKE256(r || s || chain || vault || owner, 320)`. The
-;;    length is in bits, as in FIPS 202, so the output is 40 bytes.
+;; 4. Hash with `SHAKE256(input, 320)`, where `input` is the Clarity
+;;    serialization of the tuple
+;;    `{signature: r || s, chain: chain, vault: vault, owner: owner}`.
+;;    The length is in bits, as in FIPS 202, so the output is 40 bytes.
 ;; 5. The first 24 bytes are `SEED` and the last 16 are `I`. They give the
 ;;    leaves as in RFC 8554 appendix A, where `H` is the first 24 bytes of
 ;;    SHA-256:
@@ -63,16 +65,15 @@
 ;; | `key_index` | The vault's `key-index`: 0 for the key it registers, |
 ;; |             | 1 for the key that replaces it, and so on            |
 ;;
-;; | In the hash | Value                                                |
-;; |-------------|------------------------------------------------------|
-;; | `r || s`    | The signature's 64 bytes, without its recovery ID    |
-;; | `chain`     | The chain ID, as 4 bytes, big-endian                 |
-;; | `vault`     | This contract's principal                            |
-;; | `owner`     | The principal of the vault's owner                   |
+;; | Field        | Type        | Value                                    |
+;; |--------------|-------------|------------------------------------------|
+;; | `signature`  | `(buff 64)` | `r`, then `s`: 32 bytes each, big-endian |
+;; | `chain`      | `uint`      | The chain ID, as `chain-id` gives it     |
+;; | `vault`      | `principal` | This contract                            |
+;; | `owner`      | `principal` | The vault's owner                        |
 ;;
-;; - A principal is hashed as `to-consensus-buff?` encodes it: `0x05`, the
-;;   version byte and the 20-byte hash. A contract has `0x06` in place of
-;;   `0x05`, and then one byte for the length of its name and the name.
+;; - Clarity serialization is what `to-consensus-buff?` returns. SIP-005
+;;   specifies it, and the signed messages use it too.
 ;; - The chain, contract and owner give every vault a tree of its own.
 ;;   Without them one leaf would sign a different message for each vault.
 ;; - Treat the signature as a seed. It gives the tree of every vault that
@@ -101,16 +102,16 @@
 ;;
 ;; - Seed phrase: `abandon` eleven times, then `about`, with no passphrase
 ;; - `account` and `key_index`: 0
-;; - `chain`: `0x80000000`
-;; - `vault`: `ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM.pqstx`
-;; - `owner`: `ST1SJ3DTE5DN7X54YDH5D64R3BCB6A2AG2ZQ8YPD5`
-;; - `r`: `406fbe8c7cf738e2052033ce9e066aaa3808d4a56bf327dfe6a47cbfe1bb71be`
-;; - `s`: `15f792999928b1743bda8678a4bb7cee8aa09e67fbdd3b46097654b50159f2eb`,
+;; - `r`: `0x406fbe8c7cf738e2052033ce9e066aaa3808d4a56bf327dfe6a47cbfe1bb71be`
+;; - `s`: `0x15f792999928b1743bda8678a4bb7cee8aa09e67fbdd3b46097654b50159f2eb`,
 ;;   which is `n - s` of what RFC 6979 gives
-;; - `SEED`: `206d371498b743e02e928f358897b2c35d49707e025a7bb7`
-;; - `I`: `d3d34e1cffb29f5c1f4400b9016b7f38`
+;; - `chain`: `u2147483648`
+;; - `vault`: `'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM.pqstx`
+;; - `owner`: `'ST1SJ3DTE5DN7X54YDH5D64R3BCB6A2AG2ZQ8YPD5`
+;; - `SEED`: `0x2eb1b324b40a1fd7b98a685a2a61a67ff920628292a8006e`
+;; - `I`: `0xa98f69ec2fbc31137ae29e7ea57d4bb6`
 ;; - Root of the tree of height 5:
-;;   `6a299cd45236dfc9ea9e8bbbdfd0ef2791257912ec6ce4be`
+;;   `0x3cd85f780f37b1eec982555e01c26df11ec80abb9d278c32`
 
 (impl-trait 'SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE.sip-010-trait-ft-standard.sip-010-trait)
 (use-trait ft-trait 'SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE.sip-010-trait-ft-standard.sip-010-trait)
