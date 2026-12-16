@@ -57,26 +57,22 @@ const facts = [
         Accounts on Stacks, like those on Bitcoin and many other chains, are secured by an ECDSA key on a 256-bit
         elliptic curve. Two threats hang over those keys:
       </p>
-      <div class="table-scroll">
-        <table>
-          <tbody>
-            <tr>
-              <th scope="row">Ordinary computers</th>
-              <td>
-                In December 2026, <a href="https://www.anthropic.com/news/joint-statement-cryptography">Anthropic and OpenAI said</a> they had found weaknesses in
-                "some of the cryptography that protects the internet". Press reports and an NSA advisory point to
-                256-bit elliptic curves. The methods are not public, so nobody outside knows how practical they are.
-              </td>
-            </tr>
-            <tr>
-              <th scope="row">Quantum computers</th>
-              <td>
-                Shor's algorithm works out an ECDSA private key from its public key. <a href="https://doi.org/10.6028/NIST.IR.8547">NIST</a>
-                disallows ECDSA after 2035.
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <div class="threats">
+        <article>
+          <h3>Ordinary computers</h3>
+          <p>
+            In December 2026, <a href="https://www.anthropic.com/news/joint-statement-cryptography">Anthropic and OpenAI said</a> they had found weaknesses in "some of
+            the cryptography that protects the internet". Press reports and an NSA advisory point to 256-bit elliptic
+            curves. The methods are not public, so nobody outside knows how practical they are.
+          </p>
+        </article>
+        <article>
+          <h3>Quantum computers</h3>
+          <p>
+            Shor's algorithm works out an ECDSA private key from its public key. <a href="https://doi.org/10.6028/NIST.IR.8547">NIST</a> disallows
+            ECDSA after 2035.
+          </p>
+        </article>
       </div>
     </section>
 
@@ -207,19 +203,37 @@ const facts = [
     white-space: nowrap;
   }
 
-  .why tr:last-child > th {
-    border-bottom: none;
+  /* The same boxes as the two parts of the guide below */
+  .why > .threats {
+    max-width: none;
+    margin-top: 0.3rem;
   }
 
-  @media (min-width: 40rem) {
-    .why th {
-      white-space: nowrap;
-    }
+  .threats,
+  .tracks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: 1.5rem;
   }
 
-  /* Long text in two columns: wrap on a phone, do not scroll sideways */
-  .why table {
-    min-width: 0;
+  .threats article,
+  .tracks article {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    padding: 1.4rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .threats h3,
+  .tracks h3 {
+    font-size: 1.45rem;
+  }
+
+  .threats p {
+    color: var(--muted);
   }
 
   .guide {
@@ -241,24 +255,7 @@ const facts = [
   }
 
   .tracks {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-    gap: 1.5rem;
     align-items: start;
-  }
-
-  .tracks article {
-    display: flex;
-    flex-direction: column;
-    gap: 0.7rem;
-    padding: 1.4rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    background: var(--surface);
-  }
-
-  .tracks h3 {
-    font-size: 1.45rem;
   }
 
   .tracks h3 a {
