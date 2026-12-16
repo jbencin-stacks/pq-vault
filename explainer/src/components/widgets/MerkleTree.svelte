@@ -85,6 +85,12 @@
       <text class="axis" x="450" y="334" text-anchor="middle">Leaves 0 to 31 are nodes 32 to 63. Click one to sign with it.</text>
     </svg>
   </div>
+  <p class="key-chips">
+    <span class="chip role-sig">Sibling hash, in the signature</span>
+    <span class="chip role-calc">Computed by the verifier</span>
+    <span class="chip role-public">Root, in the public key</span>
+    <span class="chip">Not needed to verify</span>
+  </p>
   <div class="table-scroll">
     <table>
       <thead>
@@ -130,8 +136,9 @@
   </div>
   <figcaption>
     {#if valid}
-      The signature carries one sibling hash for each level. With them the verifier rebuilds only the six nodes on the
-      way up, not the whole tree. Change the message the verifier is given to see a signature fail.
+      The signer built every node of this tree to make the key. The verifier rebuilds only the six on the way up, with
+      one sibling hash from the signature at each level. Change the message the verifier is given to see a signature
+      fail.
     {:else}
       A different message gives a different one-time public key, so every node on the way up changes and the root does
       not match.
@@ -143,6 +150,12 @@
 <style>
   svg {
     min-width: 46rem;
+  }
+
+  .key-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1.1rem;
   }
 
   .edge {

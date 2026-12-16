@@ -25,7 +25,7 @@
       ? `${round(n / 1e9)} billion`
       : n >= 1e6
         ? `${round(n / 1e6)} million`
-        : n >= 1e5
+        : n >= 1e4
           ? `${round(n / 1e3)} thousand`
           : n.toLocaleString("en-US");
 </script>
@@ -33,7 +33,7 @@
 <figure class="widget">
   <div class="widget-title">
     <strong>The bytes of a signature</strong>
-    <span>Each square is one 24-byte hash</span>
+    <span>Each square is 24 bytes</span>
   </div>
   <div class="controls">
     <div class="field">

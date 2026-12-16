@@ -1,7 +1,7 @@
 ---
-import Legend from "../../components/Legend.astro";
 import MerkleTree from "../../components/widgets/MerkleTree.svelte";
 import SignatureMap from "../../components/widgets/SignatureMap.svelte";
+import { url } from "../../data/nav";
 import Chapter from "../../layouts/Chapter.astro";
 ---
 
@@ -12,33 +12,59 @@ import Chapter from "../../layouts/Chapter.astro";
   <h2>One root for many keys</h2>
   <p>
     Publishing a separate public key for every signature would not be practical. A Merkle tree lets one short value
-    stand for all of them:
+    stand for all of them. A tree of height <code>h</code> holds 2<sup>h</sup> one-time keys. The examples here use
+    height 5, which is 32 keys:
   </p>
   <ol>
-    <li>Make 32 one-time keys. All of them come from one secret seed, so only the seed needs storing.</li>
+    <li>
+      Make 32 one-time keys, numbered 0 to 31. Here they all come from one secret seed, so the seed is the only secret
+      to store.
+    </li>
     <li>Hash each one-time public key. These 32 hashes are the leaves of the tree.</li>
     <li>Hash the leaves in pairs, then those results in pairs, until one hash is left: the root.</li>
-    <li>Publish the root. It is the public key.</li>
+    <li>
+      Publish the root, with the tree's identifier and two type codes in front of it. Those 48 bytes are the public key.
+    </li>
   </ol>
   <p>
-    To sign, pick a leaf that has never signed. The signature is that leaf's one-time signature, plus the hashes a
-    verifier needs to get from the leaf to the root.
+    This is the set of keys that the <a href={url("/lms/one-time-signatures/")}>last chapter</a> left open. Its
+    identifier <code>I</code> is the tree's identifier, and a key's number <code>q</code> is the number of its leaf.
   </p>
-  <Legend />
+  <p>To sign, pick a leaf that has never signed. The signature has three main parts:</p>
+  <ul>
+    <li>The leaf's number.</li>
+    <li>The one-time signature made with that leaf's key.</li>
+    <li>
+      One hash for each level of the tree: the <em>sibling</em> of each node on the way from the leaf to the root. A
+      node's sibling is the other node that shares its parent.
+    </li>
+  </ul>
   <MerkleTree client:load />
 
   <h2>What the verifier does</h2>
+  <p>The verifier has the public key, the message and the signature, and nothing else.</p>
   <ol>
-    <li>Hash the message and split the hash into 51 digits.</li>
-    <li>Finish each of the 51 chains from the value in the signature.</li>
+    <li>
+      Check the signature's shape: its length and type codes fit the public key, and its leaf number is one the tree
+      has.
+    </li>
+    <li>
+      Hash the message, with the randomizer from the signature. Write the hash as 48 digits and add the 3 digits of
+      their checksum.
+    </li>
+    <li>Finish each of the 51 chains from its value in the signature.</li>
     <li>Hash the 51 chain ends. This is the one-time public key the signature claims.</li>
     <li>Hash that into a leaf.</li>
-    <li>Hash the leaf with its sibling from the signature, then that result with the next sibling, up to the top.</li>
+    <li>
+      Hash the leaf with its sibling from the signature, then that result with the next sibling, up to the top. The
+      leaf's number says which side each sibling goes on.
+    </li>
     <li>Accept if the result is the root in the public key.</li>
   </ol>
   <p>
-    The verifier never sees the other 31 one-time keys. The sibling hashes stand in for them, and a forger cannot make
-    up siblings that lead to the right root without reversing a hash.
+    The verifier never sees the other 31 one-time keys. The sibling hashes stand in for them. A forger cannot make up
+    a leaf and siblings that lead to the right root without finding a second input that gives the same hash as a real
+    one, which is as hard as reversing the hash.
   </p>
   <div class="table-scroll">
     <table>
@@ -57,10 +83,18 @@ import Chapter from "../../layouts/Chapter.astro";
       </tbody>
     </table>
   </div>
-  <p>
-    Nodes are numbered from the root, which is node 1. The children of node <code>r</code> are nodes <code>2r</code> and
-    <code>2r + 1</code>, so in a tree of height 5 the leaves are nodes 32 to 63.
-  </p>
+  <ul>
+    <li><code>I</code> is the tree's identifier, from the public key.</li>
+    <li>
+      <code>r</code> is the node's number. The root is node 1, and the children of node <code>r</code> are nodes
+      <code>2r</code> and <code>2r + 1</code>. So in a tree of height 5 the leaves are nodes 32 to 63, and leaf
+      <code>q</code> is node <code>32 + q</code>.
+    </li>
+    <li>
+      <code>0x8282</code> and <code>0x8383</code> are fixed tags, one for each kind of hash. They keep a leaf from
+      being passed off as a node above the leaves, or the other way round.
+    </li>
+  </ul>
 
   <h2>What is in a signature</h2>
   <p>
@@ -88,6 +122,17 @@ import Chapter from "../../layouts/Chapter.astro";
       </tbody>
     </table>
   </div>
+  <ul>
+    <li>The standard defines these five heights and no others.</li>
+    <li>
+      Each one-time key takes 818 hashes to make: 51 chain starts, 765 chain steps, the one-time public key and the
+      leaf. Making the LMS key means making all of them.
+    </li>
+    <li>
+      Signing needs the sibling hashes, so the signer either keeps the nodes of the tree or builds the tree again for
+      each signature.
+    </li>
+  </ul>
 
   <h2>The signer has to keep count</h2>
   <p>
@@ -97,7 +142,10 @@ import Chapter from "../../layouts/Chapter.astro";
   <ul>
     <li>A wallet restored from an old backup may think a used leaf is still fresh.</li>
     <li>Two copies of a wallet that sign independently will pick the same leaf.</li>
-    <li>A signature that was made but never sent still used its leaf.</li>
+    <li>
+      A signature that was made but never sent still used its leaf. Signing anything else with that leaf later would be
+      its second signature.
+    </li>
   </ul>
   <p>When the last leaf has signed, the key is finished and a new one has to take its place.</p>
 
@@ -105,17 +153,42 @@ import Chapter from "../../layouts/Chapter.astro";
   <div class="table-scroll">
     <table>
       <tbody>
+        <tr>
+          <td>Name</td>
+          <td>LMS is the Leighton-Micali Signature scheme, after its designers. LM-OTS is its one-time signature</td>
+        </tr>
         <tr><td>Hash</td><td>SHA-256, truncated to 192 bits</td></tr>
-        <tr><td>One-time signature</td><td><code>LMOTS_SHA256_N24_W4</code>: 51 chains of 15 steps</td></tr>
-        <tr><td>Tree</td><td><code>LMS_SHA256_M24_H5</code> to <code>LMS_SHA256_M24_H25</code></td></tr>
+        <tr>
+          <td>One-time signature</td>
+          <td>
+            <code>LMOTS_SHA256_N24_W4</code>: 24-byte hashes (<code>N24</code>) and 4 bits to a digit (<code>W4</code>),
+            which gives 51 chains of 15 steps
+          </td>
+        </tr>
+        <tr>
+          <td>Tree</td>
+          <td>
+            <code>LMS_SHA256_M24_H5</code> to <code>LMS_SHA256_M24_H25</code>: 24-byte hashes (<code>M24</code>) and a
+            height of 5 to 25 (<code>H5</code> to <code>H25</code>)
+          </td>
+        </tr>
         <tr><td>Public key</td><td>48 bytes: tree type, one-time type, <code>I</code>, root</td></tr>
         <tr><td>Signature</td><td>1,260 + 24 × height bytes</td></tr>
         <tr><td>Security</td><td>192 bits against classical computers, 96 bits against quantum computers</td></tr>
         <tr>
           <td>Specified in</td>
           <td>
-            <a href="https://www.rfc-editor.org/rfc/rfc8554">RFC 8554</a> for LMS and LM-OTS, and
-            <a href="https://www.rfc-editor.org/rfc/rfc9858">RFC 9858</a> for the 192-bit parameter sets
+            <a href="https://www.rfc-editor.org/rfc/rfc8554">RFC 8554</a> for LMS and LM-OTS,
+            <a href="https://www.rfc-editor.org/rfc/rfc9858">RFC 9858</a> for the 192-bit parameter sets, and
+            <a href="https://doi.org/10.6028/NIST.SP.800-208">NIST SP 800-208</a>, which approves LMS with these
+            parameter sets
+          </td>
+        </tr>
+        <tr>
+          <td>Not used here</td>
+          <td>
+            HSS, which RFC 8554 also defines. It signs the public key of one tree with a leaf of another, to get more
+            signatures from one key
           </td>
         </tr>
       </tbody>

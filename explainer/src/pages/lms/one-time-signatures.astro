@@ -99,6 +99,10 @@ import Chapter from "../../layouts/Chapter.astro";
       <code>C</code> is a 24-byte randomizer that the signer picks and puts in the signature, so nobody can predict the
       message hash ahead of time.
     </li>
+    <li>
+      <code>0xff</code>, <code>0x8080</code> and <code>0x8181</code> are fixed tags that keep the four kinds of hash
+      apart.
+    </li>
   </ul>
   <p>
     <code>I</code> and <code>q</code> are public. Together they name one key out of all the one-time keys there are,
