@@ -225,8 +225,8 @@ with the deployed contract. In short:
 2. Sign `pqSTX` with it as a text message, with the nonce of RFC 6979 and the
    lower `s`. The digest is
    `SHA256("\x17Stacks Signed Message:\n" || 0x05 || "pqSTX")`.
-3. Hash with `SHAKE256(input, 320)`, for 40 bytes of output. `input` is the
-   Clarity serialization of this tuple:
+3. Hash with `SHAKE256(input, 320)`, for 40 bytes of output. `input` is what
+   `to-consensus-buff?` returns for this tuple:
 
    ```clarity
    {signature: r || s, types: types, chain: chain, vault: vault, owner: owner}
@@ -240,20 +240,8 @@ with the deployed contract. In short:
    | `vault` | `principal` | The `pqstx` contract |
    | `owner` | `principal` | The vault's owner |
 
-   Clarity serialization is what `to-consensus-buff?` returns, and SIP-005
-   specifies it.
-
 4. The first 24 bytes are the seed of the tree and the last 16 are its `I`,
    for RFC 8554 appendix A.
-
-The chain ID, the contract and the owner are hashed so that every vault has a
-tree of its own. A tree shared between two vaults, such as one on testnet and
-one on mainnet, would sign a different message for each with the same leaf.
-
-`types` is hashed so that every kind of tree has secrets of its own. Without
-it, two trees of different heights or widths at one key index would grow from
-the same seed and share the secrets of their leaves. A wallet that signs for a
-vault takes `types` from the vault's `key`.
 
 ### Test vector
 
