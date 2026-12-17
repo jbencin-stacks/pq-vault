@@ -1,9 +1,10 @@
 <script lang="ts">
   // The fields of the three signed messages, and what each one prevents.
+  import { TESTNET_VAULT } from "../../data/deployment.ts";
 
   type Field = { name: string; type: string; value: string; means: string; stops: string };
 
-  const VAULT = "'ST1EQE9TQSR4YWVK4V03TXJ6356Q98C6HED35G2M3.pqstx";
+  const VAULT = `'${TESTNET_VAULT}`;
   const OWNER = "'ST1SJ3DTE5DN7X54YDH5D64R3BCB6A2AG2ZQ8YPD5";
   const RECIPIENT = "'ST2CY5V39NHDPWSXMW9QDT3HC3GD6Q6XX4CFRK9AG";
 

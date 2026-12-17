@@ -83,4 +83,4 @@ The site restates facts from `clarity/README.md` and the comments in
 | Fields of the signed messages | `src/components/widgets/MessageExplorer.svelte`, `src/pages/vault/messages.astro` |
 | Key derivation and its test vector | `src/components/DerivationFlow.astro`, `src/pages/vault/key-derivation.astro` |
 | Costs | `src/components/CostBars.astro`, `src/pages/vault/reference.astro` |
-| Testnet address | `src/pages/vault/reference.astro`, `src/components/widgets/MessageExplorer.svelte` |
+| Testnet address | `src/data/deployment.ts` |

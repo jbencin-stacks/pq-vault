@@ -1,4 +1,5 @@
 ---
+import { TESTNET_EXPLORER, TESTNET_VAULT } from "../data/deployment";
 import { tracks, url } from "../data/nav";
 import Base from "../layouts/Base.astro";
 
@@ -29,8 +30,8 @@ const facts = [
       <div class="intro">
         <h1>An STX vault secured by <em>quantum-proof</em> cryptography</h1>
         <p class="lead">
-          pqSTX is a contract on Stacks that holds STX, tokens and NFTs, and lets them out only with a second signature
-          built from hash functions.
+          pqSTX is a contract on Stacks that holds STX, tokens and NFTs, and protects them with a second signature built
+          from hash functions.
         </p>
       </div>
       <svg viewBox="0 0 440 290" role="img" aria-label="A tree of hashes. One path from a leaf to the root is marked.">
@@ -80,8 +81,9 @@ const facts = [
       <div class="guide-head">
         <h2>Introducing <em>pqSTX</em></h2>
         <p>
-          pqSTX is a Clarity contract that protects your on-chain assets with a second signature, LMS, which is built
-          from a hash function and nothing else. There are no known feasible quantum or classical attacks against it.
+          pqSTX is a Clarity contract that protects your on-chain assets with a second signature, a Leighton-Micali
+          Signature (LMS), which is built from a hash function and nothing else. There are no known feasible quantum or
+          classical attacks against it.
         </p>
         <p>Here we explain pqSTX in two independent parts. Read either one first.</p>
       </div>
@@ -109,6 +111,20 @@ const facts = [
           </article>
         ))
       }
+      </div>
+    </section>
+
+    <section class="status">
+      <h2>Deployments</h2>
+      <div class="boxes">
+        <article>
+          <h3>Testnet</h3>
+          <p class="address"><a href={TESTNET_EXPLORER}>{TESTNET_VAULT}</a></p>
+        </article>
+        <article>
+          <h3>Mainnet</h3>
+          <p>Coming soon...</p>
+        </article>
       </div>
     </section>
 
@@ -209,14 +225,16 @@ const facts = [
   }
 
   .threats,
-  .tracks {
+  .tracks,
+  .boxes {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
     gap: 1.5rem;
   }
 
   .threats article,
-  .tracks article {
+  .tracks article,
+  .boxes article {
     display: flex;
     flex-direction: column;
     gap: 0.7rem;
@@ -227,12 +245,28 @@ const facts = [
   }
 
   .threats h3,
-  .tracks h3 {
+  .tracks h3,
+  .boxes h3 {
     font-size: 1.45rem;
   }
 
-  .threats p {
+  .threats p,
+  .boxes p {
     color: var(--muted);
+  }
+
+  .status {
+    display: flex;
+    flex-direction: column;
+    gap: 1.4rem;
+    padding-top: 2.5rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  .address {
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
   }
 
   .guide {
