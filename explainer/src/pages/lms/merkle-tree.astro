@@ -43,7 +43,8 @@ import Chapter from "../../layouts/Chapter.astro";
 
   <h2>What the verifier does</h2>
   <p>
-    The verifier has the message, the signature and the <a href="#public-key">public key</a>, and nothing else.
+    The verifier has the message, the signature and the <a href="#public-key">public key</a>, and nothing else. The
+    counts here are for one-time keys with digits of 4 bits.
   </p>
   <ol>
     <li>
@@ -100,35 +101,43 @@ import Chapter from "../../layouts/Chapter.astro";
 
   <h2>What is in a signature</h2>
   <p>
-    A signature is 1,260 bytes plus 24 for each level of the tree. Almost all of it is the 51 chain values of the
-    one-time signature.
+    With digits of 4 bits, a signature is 1,260 bytes plus 24 for each level of the tree. Almost all of it is the 51
+    chain values of the one-time signature. With <a href={url("/lms/one-time-signatures/") + "#width"}>digits of 8 bits</a>
+    there are 26 chain values, and a signature is 660 bytes plus 24 for each level.
   </p>
   <SignatureMap client:load />
   <div class="table-scroll">
     <table>
       <thead>
         <tr>
-          <th>Parameter set</th>
-          <th class="num">Height</th>
-          <th class="num">Signatures</th>
-          <th class="num">Signature bytes</th>
-          <th class="num">Hashes to make the key</th>
+          <th rowspan="2">Parameter set</th>
+          <th class="num" rowspan="2">Height</th>
+          <th class="num" rowspan="2">Signatures</th>
+          <th class="group" colspan="2">Signature bytes</th>
+          <th class="group" colspan="2">Hashes to make the key</th>
+        </tr>
+        <tr>
+          <th class="num"><code>w</code> = 4</th>
+          <th class="num"><code>w</code> = 8</th>
+          <th class="num"><code>w</code> = 4</th>
+          <th class="num"><code>w</code> = 8</th>
         </tr>
       </thead>
       <tbody>
-        <tr><td><code>LMS_SHA256_M24_H5</code></td><td class="num">5</td><td class="num">32</td><td class="num">1,380</td><td class="num">26 thousand</td></tr>
-        <tr><td><code>LMS_SHA256_M24_H10</code></td><td class="num">10</td><td class="num">1,024</td><td class="num">1,500</td><td class="num">840 thousand</td></tr>
-        <tr><td><code>LMS_SHA256_M24_H15</code></td><td class="num">15</td><td class="num">32,768</td><td class="num">1,620</td><td class="num">27 million</td></tr>
-        <tr><td><code>LMS_SHA256_M24_H20</code></td><td class="num">20</td><td class="num">1,048,576</td><td class="num">1,740</td><td class="num">860 million</td></tr>
-        <tr><td><code>LMS_SHA256_M24_H25</code></td><td class="num">25</td><td class="num">33,554,432</td><td class="num">1,860</td><td class="num">27 billion</td></tr>
+        <tr><td><code>LMS_SHA256_M24_H5</code></td><td class="num">5</td><td class="num">32</td><td class="num">1,380</td><td class="num">780</td><td class="num">26 thousand</td><td class="num">210 thousand</td></tr>
+        <tr><td><code>LMS_SHA256_M24_H10</code></td><td class="num">10</td><td class="num">1,024</td><td class="num">1,500</td><td class="num">900</td><td class="num">840 thousand</td><td class="num">6.8 million</td></tr>
+        <tr><td><code>LMS_SHA256_M24_H15</code></td><td class="num">15</td><td class="num">32,768</td><td class="num">1,620</td><td class="num">1,020</td><td class="num">27 million</td><td class="num">220 million</td></tr>
+        <tr><td><code>LMS_SHA256_M24_H20</code></td><td class="num">20</td><td class="num">1,048,576</td><td class="num">1,740</td><td class="num">1,140</td><td class="num">860 million</td><td class="num">7.0 billion</td></tr>
+        <tr><td><code>LMS_SHA256_M24_H25</code></td><td class="num">25</td><td class="num">33,554,432</td><td class="num">1,860</td><td class="num">1,260</td><td class="num">27 billion</td><td class="num">220 billion</td></tr>
       </tbody>
     </table>
   </div>
   <ul>
     <li>The standard defines these five heights and no others.</li>
     <li>
-      Each one-time key takes 818 hashes to make: 51 chain starts, 765 chain steps, the one-time public key and the
-      leaf. Making the LMS key means making all of them.
+      With digits of 4 bits, each leaf takes 818 hashes to make: 51 chain starts, 765 chain steps, the one-time public
+      key and the leaf. With digits of 8 bits it takes 6,658: 26 chain starts, 6,630 chain steps and the same two.
+      Making the LMS key means making every leaf.
     </li>
     <li>
       Signing needs the sibling hashes, so the signer either keeps the nodes of the tree or builds the tree again for
@@ -164,7 +173,8 @@ import Chapter from "../../layouts/Chapter.astro";
           <td>One-time signature</td>
           <td>
             <code>LMOTS_SHA256_N24_W4</code>: 24-byte hashes (<code>N24</code>) and 4 bits to a digit (<code>W4</code>),
-            which gives 51 chains of 15 steps
+            which gives 51 chains of 15 steps. Or <code>LMOTS_SHA256_N24_W8</code>: 8 bits to a digit, which gives 26
+            chains of 255 steps
           </td>
         </tr>
         <tr>
@@ -175,7 +185,7 @@ import Chapter from "../../layouts/Chapter.astro";
           </td>
         </tr>
         <tr><td>Public key</td><td>48 bytes: tree type, one-time type, <code>I</code>, root</td></tr>
-        <tr><td>Signature</td><td>1,260 + 24 × height bytes</td></tr>
+        <tr><td>Signature</td><td>1,260 + 24 × height bytes with <code>W4</code>, 660 + 24 × height with <code>W8</code></td></tr>
         <tr><td>Security</td><td>192 bits against classical computers, 96 bits against quantum computers</td></tr>
         <tr>
           <td>Specified in</td>
@@ -197,3 +207,14 @@ import Chapter from "../../layouts/Chapter.astro";
     </table>
   </div>
 </Chapter>
+
+<style>
+  /* A heading over two columns, and the headings beside it that span both rows */
+  th.group {
+    text-align: center;
+  }
+
+  th[rowspan] {
+    vertical-align: bottom;
+  }
+</style>

@@ -97,7 +97,7 @@ import Chapter from "../../layouts/Chapter.astro";
     the next key, or the vault refuses it.
   </p>
 
-  <h2>Replacing the key</h2>
+  <h2 id="replacing-the-key">Replacing the key</h2>
   <p>A vault gets a new key in one of two ways:</p>
   <ul>
     <li>Any withdrawal or transfer can name a next key. The current key signs it along with the rest of the call.</li>
@@ -105,13 +105,13 @@ import Chapter from "../../layouts/Chapter.astro";
   </ul>
   <p>
     Either way <code>key-index</code> goes up by one and <code>leaf</code> returns to 0. The next key can have a
-    different height.
+    different height, and one-time keys of a different width. The wallet chooses both for every key.
   </p>
   <div class="table-scroll">
     <table>
       <thead>
         <tr>
-          <th>Height</th><th class="num">Signatures per key</th><th class="num">Signature bytes</th><th>Good for</th>
+          <th>Height</th><th class="num">Signatures per key</th><th class="num">Signature bytes at width 4</th><th>Good for</th>
         </tr>
       </thead>
       <tbody>
@@ -119,7 +119,7 @@ import Chapter from "../../layouts/Chapter.astro";
           <td>5, the recommended default</td>
           <td class="num">32</td>
           <td class="num">1,380</td>
-          <td>The smallest signature. Keys run out often, which keeps key replacement in regular use</td>
+          <td>The smallest signature of the five. Keys run out often, which keeps key replacement in regular use</td>
         </tr>
         <tr>
           <td>10, 15, 20 or 25</td>
@@ -127,6 +127,33 @@ import Chapter from "../../layouts/Chapter.astro";
           <td class="num">1,500 to 1,860</td>
           <td>
             Vaults that sign often. The key takes <a href={url("/lms/merkle-tree/")}>much longer to make</a>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    The width is the number of bits of the message hash that each hash chain of a one-time key signs.
+    <a href={url("/lms/one-time-signatures/") + "#width"}>A greater width</a> gives a shorter signature that takes more
+    hashing:
+  </p>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>Width</th><th class="num">Signature bytes at height 5</th><th>Good for</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>4, the recommended default</td>
+          <td class="num">1,380</td>
+          <td>The least work: for the wallet to make a key and sign, and for the chain to verify</td>
+        </tr>
+        <tr>
+          <td>8</td>
+          <td class="num">780</td>
+          <td>
+            The smallest transaction. The wallet hashes about eight times as much, and the call
+            <a href={url("/vault/reference/") + "#costs"}>costs about five times as much</a> to run
           </td>
         </tr>
       </tbody>

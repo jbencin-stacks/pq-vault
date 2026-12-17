@@ -3,7 +3,7 @@
 ;; chains of up to 255 steps each.
 ;;
 ;; `lmots.clar` verifies LMOTS_SHA256_N24_W4. A signature here is about half
-;; as long, and takes about nine times as many hashes to make or to verify.
+;; as long, and takes about eight times as many hashes to make or to verify.
 ;;
 ;; A public key is `type || I || q || K` (48 bytes) and a signature is
 ;; `type || C || y[0] || ... || y[25]` (652 bytes), as serialized in RFC 8554.

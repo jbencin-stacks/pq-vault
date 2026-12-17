@@ -77,9 +77,9 @@ const path = [
   </p>
   <p>
     The type codes are there for the same reason. They are the first eight bytes of the public key, and they say what
-    kind of tree it is the root of. Without them, the trees of two heights at one <code>key_index</code> would grow
-    from the same secrets and share their leaves. A wallet that signs for a vault reads the codes from the vault's
-    <code>key</code>.
+    kind of tree it is the root of: its height, and the width of its one-time keys. Without them, two trees of
+    different kinds at one <code>key_index</code> would grow from the same secrets. A wallet that signs for a vault
+    reads the codes from the vault's <code>key</code>.
   </p>
 
   <h2>The signature must never change</h2>

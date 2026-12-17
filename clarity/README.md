@@ -11,7 +11,8 @@ These contracts have not been audited.
 |---|---|
 | [`pqstx`](contracts/pqstx.clar) | Holds the assets and the keys, and is the pqSTX token |
 | [`lms`](contracts/lms.clar) | Verifies LMS signatures |
-| [`lmots`](contracts/lmots.clar) | Verifies the LM-OTS signature inside each LMS signature |
+| [`lmots`](contracts/lmots.clar) | Verifies the LM-OTS signature inside an LMS signature, for one-time keys of width 4 |
+| [`lmots-w8`](contracts/lmots-w8.clar) | The same for one-time keys of width 8 |
 
 ## Calls
 
@@ -98,7 +99,7 @@ key:
 |---|---|
 | `q < leaf` | Fails with `(err u106)` |
 | `q >= leaf`, no next key | Sets `leaf` to `q + 1`. Leaves that are skipped are lost |
-| `q >= leaf`, with a next key | Sets `key` to the next key, `key-index` to `key-index + 1` and `leaf` to `0`. The next key can have a different height |
+| `q >= leaf`, with a next key | Sets `key` to the next key, `key-index` to `key-index + 1` and `leaf` to `0`. The next key can have a different height or width |
 | `q = 2^h - 1`, no next key | Fails with `(err u107)`, so that a vault never has a key with no leaves left |
 
 `rotate-key` replaces the key without moving an asset:
@@ -115,8 +116,9 @@ derives the key for that index and goes on from that leaf. See
 
 The scheme is LMS ([RFC 8554](https://www.rfc-editor.org/rfc/rfc8554)) over
 SHA-256 truncated to 192 bits, with the one-time signature
-`LMOTS_SHA256_N24_W4` ([RFC 9858](https://www.rfc-editor.org/rfc/rfc9858)).
-This gives 192 bits of classical and 96 bits of quantum security.
+`LMOTS_SHA256_N24_W4` or `LMOTS_SHA256_N24_W8`
+([RFC 9858](https://www.rfc-editor.org/rfc/rfc9858)). This gives 192 bits of
+classical and 96 bits of quantum security.
 
 ### Format
 
@@ -125,32 +127,58 @@ Keys and signatures use the RFC's serialization:
 | | Layout | Bytes |
 |---|---|---|
 | Public key | `type \|\| otstype \|\| I \|\| T[1]` | 48 |
-| Signature | `q \|\| ots-signature \|\| type \|\| path[0] \|\| ... \|\| path[h-1]` | 1260 + 24h |
+| Signature | `q \|\| ots-signature \|\| type \|\| path[0] \|\| ... \|\| path[h-1]` | 1260 + 24h at width 4, 660 + 24h at width 8 |
 
 | Part | Meaning |
 |---|---|
-| `type` | Sets the height `h` of the tree, as in the next table |
-| `otstype` | `0x00000007`, for `LMOTS_SHA256_N24_W4` |
+| `type` | Sets the height `h` of the tree. See [Height](#height) |
+| `otstype` | Sets the width `w` of the one-time keys. See [Width](#width) |
 | `I` | The tree's identifier. The contract does not interpret it, but each tree needs its own |
 | `T[1]` | The root of the tree |
 | `q` | The leaf that signed |
-| `ots-signature` | That leaf's 1252-byte LM-OTS signature |
+| `ots-signature` | That leaf's LM-OTS signature: 1252 bytes at width 4, 652 at width 8 |
 | `path[i]` | The 24-byte sibling of the node at level `i` on the way from the leaf to the root |
 
 ### Height
 
-| `type` | Parameter set | Height | Signatures | Signature bytes | Hashes to make the key |
-|---|---|---|---|---|---|
-| `0x0000000a` | `LMS_SHA256_M24_H5` | 5 | 32 | 1,380 | 26 thousand |
-| `0x0000000b` | `LMS_SHA256_M24_H10` | 10 | 1,024 | 1,500 | 840 thousand |
-| `0x0000000c` | `LMS_SHA256_M24_H15` | 15 | 32,768 | 1,620 | 27 million |
-| `0x0000000d` | `LMS_SHA256_M24_H20` | 20 | 1,048,576 | 1,740 | 860 million |
-| `0x0000000e` | `LMS_SHA256_M24_H25` | 25 | 33,554,432 | 1,860 | 27 billion |
+| `type` | Parameter set | Height | Signatures |
+|---|---|---|---|
+| `0x0000000a` | `LMS_SHA256_M24_H5` | 5 | 32 |
+| `0x0000000b` | `LMS_SHA256_M24_H10` | 10 | 1,024 |
+| `0x0000000c` | `LMS_SHA256_M24_H15` | 15 | 32,768 |
+| `0x0000000d` | `LMS_SHA256_M24_H20` | 20 | 1,048,576 |
+| `0x0000000e` | `LMS_SHA256_M24_H25` | 25 | 33,554,432 |
 
-The wallet chooses the height, and the contract takes any of the five.
-**Height 5 is the recommended default.** It gives the smallest transaction,
-and a key that runs out after 32 signatures keeps every wallet's key
-replacement in regular use.
+### Width
+
+A one-time key is a row of hash chains, and each chain signs `w` bits of the
+message hash. Wider chains make a signature shorter and take more hashing:
+
+| `otstype` | Parameter set | Width | Chains | Steps in a chain | LM-OTS signature bytes | Hashes to make a leaf |
+|---|---|---|---|---|---|---|
+| `0x00000007` | `LMOTS_SHA256_N24_W4` | 4 | 51 | 15 | 1,252 | 818 |
+| `0x00000008` | `LMOTS_SHA256_N24_W8` | 8 | 26 | 255 | 652 | 6,658 |
+
+### Choosing a key
+
+The wallet chooses the height and the width of each key, and the contract
+takes any of the ten combinations:
+
+| Height | Signature bytes, width 4 | Signature bytes, width 8 | Hashes to make the key, width 4 | Hashes to make the key, width 8 |
+|---|---|---|---|---|
+| 5 | 1,380 | 780 | 26 thousand | 210 thousand |
+| 10 | 1,500 | 900 | 840 thousand | 6.8 million |
+| 15 | 1,620 | 1,020 | 27 million | 220 million |
+| 20 | 1,740 | 1,140 | 860 million | 7.0 billion |
+| 25 | 1,860 | 1,260 | 27 billion | 220 billion |
+
+**Height 5 with width 4 is the recommended default.**
+
+- A key of height 5 runs out after 32 signatures, which keeps every wallet's
+  key replacement in regular use.
+- Width 8 makes every signature 600 bytes shorter. It takes about five times
+  the runtime to verify, and about eight times the hashing in the wallet.
+  See [Costs](#costs).
 
 ### Messages
 
@@ -223,8 +251,9 @@ tree of its own. A tree shared between two vaults, such as one on testnet and
 one on mainnet, would sign a different message for each with the same leaf.
 
 `types` is hashed so that every kind of tree has secrets of its own. Without
-it, the trees of two heights at one key index would share their leaves. A
-wallet that signs for a vault takes `types` from the vault's `key`.
+it, two trees of different heights or widths at one key index would grow from
+the same seed and share the secrets of their leaves. A wallet that signs for a
+vault takes `types` from the vault's `key`.
 
 ### Test vector
 
@@ -236,12 +265,13 @@ The seed phrase is public. Never use it to secure funds.
 | Path | `m/5757'/20561'/0'/0'/0'` |
 | Private key | `5583e7e00b54e777bd64cc9a8b6ac8f532f93aa912f6306bccc41705628ec042` |
 | Digest of `pqSTX` | `946f3253d6d334b12cf3d3353e7f6e8c288b1bc53e592b8d9643f13d41d696a7` |
-| `types` | `0000000a00000007`, for a tree of height 5 |
+| `types` | `0000000a00000007`, for height 5 and width 4 |
 | Seed | `e7f7022504b3e401890f2403cb1778672fb6d8b8d36bbe99` |
 | `I` | `17a6d3e8354e61bf11bed7af3c117117` |
 | Public key, height 5 | `0000000a0000000717a6d3e8354e61bf11bed7af3c1171174891ddf2850a3fa176d9d87421ff49c1adb62f72f9beca70` |
 | Public key at `key_index` 1 | `0000000a00000007ae048784702cfc55097613dda21868e017173c649fa7ebc18648c8e79c78446576cc3359c26710c4` |
 | Public key, height 10 | `0000000b00000007f23f60ef9634c4d966c9ff1435126904c011b0be8154f58326c9baa87e9eb63c9910b003c1c1c035` |
+| Public key, width 8 | `0000000a000000083c837fd54be0f13dc2d47a858cc2edebd19824773b8b5867afd7aac3877de1d8b4971f024f49280d` |
 
 The tuple that is hashed, where `signature` is `r` and then `s`:
 
@@ -306,15 +336,21 @@ Measured on simnet at epoch 4.1 with Clarity 7:
 |---|---|
 | `register` | 28,000 |
 | `deposit-stx` | 27,000 |
-| `withdraw-*`, `transfer-*` and `rotate-key`, with a key of height 5 | 540,000 to 660,000 |
+| `withdraw-*`, `transfer-*` and `rotate-key`, with a key of height 5 and width 4 | 540,000 to 660,000 |
+| The same with a key of height 5 and width 8 | 2,200,000 to 3,600,000 |
 | For each 5 more levels of height | add 15,000 |
 | For naming a next key in a withdrawal or transfer | add 8,000 |
 
 - The range is that of the one-time signature, whose cost depends on the
   message.
 - The block limit is 5,000,000,000.
-- A withdrawal transaction is about 1.6 KB at height 5 and 2.1 KB at height
-  25, most of it the signature.
+
+Most of a withdrawal transaction is its signature:
+
+| Key | Transaction at width 4 | Transaction at width 8 |
+|---|---|---|
+| Height 5 | 1.6 KB | 1.0 KB |
+| Height 25 | 2.1 KB | 1.5 KB |
 
 ## Development
 
@@ -327,8 +363,9 @@ npm test             # run the tests on simnet
 npm run test:report  # also report coverage and costs
 ```
 
-- The verifiers are tested against the RFC 9858 test vector for
-  `LMS_SHA256_M24_H20` with `LMOTS_SHA256_N24_W4` (appendix A.4).
+- The verifiers are tested against the two RFC 9858 test vectors over
+  SHA-256: `LMS_SHA256_M24_H20` with `LMOTS_SHA256_N24_W4` (appendix A.4) and
+  `LMS_SHA256_M24_H5` with `LMOTS_SHA256_N24_W8` (appendix A.1).
 - [`tests/helpers/lms.ts`](tests/helpers/lms.ts) is a small signer that
   derives a tree from a seed as in RFC 8554 appendix A, and
   [`tests/helpers/derive.ts`](tests/helpers/derive.ts) derives that seed from

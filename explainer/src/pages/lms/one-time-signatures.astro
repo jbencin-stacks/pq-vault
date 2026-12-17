@@ -34,7 +34,8 @@ import Chapter from "../../layouts/Chapter.astro";
   <ChecksumDemo client:load />
   <p>
     In LM-OTS the checksum of 48 digits is at most 48 × 15 = 720, which fits in three hexadecimal digits. So a key has
-    48 + 3 = <strong>51 chains</strong>.
+    48 + 3 = <strong>51 chains</strong>. That is for digits of 4 bits. <a href="#width">Wider digits</a> need fewer
+    chains.
   </p>
 
   <h2>A whole signature</h2>
@@ -109,6 +110,33 @@ import Chapter from "../../layouts/Chapter.astro";
     and one seed gives a different set of chain starts for each. The
     <a href={url("/lms/merkle-tree/")}>next chapter</a> shows what a set of keys is for. Because each hash names its
     key, chain and step, work spent attacking one hash is no help against any other.
+  </p>
+
+  <h2 id="width">Wider digits</h2>
+  <p>
+    A digit here has been 4 bits of the message hash. That width is a parameter of LM-OTS, called <code>w</code>. The
+    vault also takes keys whose digits are 8 bits, so that each digit is a whole byte of the hash, from 0 to 255:
+  </p>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th></th><th class="num"><code>w</code> = 4</th><th class="num"><code>w</code> = 8</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Digits in the message hash</td><td class="num">48</td><td class="num">24</td></tr>
+        <tr><td>Digits in the checksum</td><td class="num">3</td><td class="num">2</td></tr>
+        <tr><td>Chains</td><td class="num">51</td><td class="num">26</td></tr>
+        <tr><td>Steps in a chain</td><td class="num">15</td><td class="num">255</td></tr>
+        <tr><td>Signature bytes</td><td class="num">1,252</td><td class="num">652</td></tr>
+        <tr><td>Hashes to walk every chain to its end</td><td class="num">765</td><td class="num">6,630</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Wider digits need fewer chains, so the signature is about half as long. The chains are longer, so making a key,
+    signing and verifying each take about eight times as many hashes. Everything else is the same: the checksum, the
+    three steps and the four hashes. The standard names the two <code>LMOTS_SHA256_N24_W4</code> and
+    <code>LMOTS_SHA256_N24_W8</code>. The diagrams in this section all use digits of 4 bits.
   </p>
 
   <h2>Why only once</h2>

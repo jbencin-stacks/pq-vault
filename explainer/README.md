@@ -62,8 +62,9 @@ The Worker's name in the dashboard must be the `name` in `wrangler.jsonc`.
 - The diagrams are [Svelte](https://svelte.dev) components. Astro renders
   them at build time too, so a page is complete before its scripts load.
 - The diagrams show real values. `src/lib/lms.ts` is a browser port of the
-  signer in `clarity/tests/helpers`, and `npm test` checks that it gives the
-  public key of the test vector in `clarity/contracts/pqstx.clar`.
+  signer in `clarity/tests/helpers`, for one-time keys of width 4 only.
+  `npm test` checks that it gives the public key of the test vector in
+  `clarity/contracts/pqstx.clar`.
 - Four colors mean the same thing in every diagram: secret, in the
   signature, computable by anyone, and public key. They are defined once, in
   `src/styles/global.css`.
@@ -80,7 +81,8 @@ The site restates facts from `clarity/README.md` and the comments in
 |---|---|
 | Calls, results and error codes | `src/pages/vault/index.astro`, `src/pages/vault/reference.astro` |
 | Leaf rules | `src/lib/vault.ts`, `src/pages/vault/leaves.astro` |
+| Heights, widths and signature sizes | `src/pages/lms/one-time-signatures.astro`, `src/pages/lms/merkle-tree.astro`, `src/components/widgets/SignatureMap.svelte`, `src/pages/vault/leaves.astro`, `src/pages/index.astro` |
 | Fields of the signed messages | `src/components/widgets/MessageExplorer.svelte`, `src/pages/vault/messages.astro` |
 | Key derivation and its test vector | `src/components/DerivationFlow.astro`, `src/pages/vault/key-derivation.astro` |
 | Costs | `src/components/CostBars.astro`, `src/pages/vault/reference.astro` |
-| Testnet address | `src/data/deployment.ts` |
+| Contracts and testnet address | `src/pages/vault/reference.astro`, `src/data/deployment.ts` |

@@ -196,7 +196,7 @@ describe.each(WIDTHS)("with one-time keys of w = %i", (w) => {
 
 describe("a tree of height 10", () => {
   // Built with the narrower keys only. The tree above the leaves does not
-  // depend on their width, and the test signer needs nine times as long to
+  // depend on their width, and the test signer needs eight times as long to
   // make a thousand keys of width 8.
   it("is accepted from its first, its last and a middle leaf", () => {
     const tall = new Tree(hex("22".repeat(24)), hex("33".repeat(16)), 10, 4);

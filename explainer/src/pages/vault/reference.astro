@@ -53,8 +53,13 @@ npm run test:report  # also report coverage and costs`;
         </tr>
         <tr>
           <td><code>lmots</code></td>
-          <td>Verifies the one-time signature inside each LMS signature</td>
+          <td>Verifies the one-time signature inside an LMS signature, for one-time keys of width 4</td>
           <td><code>{DEPLOYER}.lmots</code></td>
+        </tr>
+        <tr>
+          <td><code class="name">lmots-w8</code></td>
+          <td>The same for one-time keys of width 8</td>
+          <td>Not deployed yet</td>
         </tr>
       </tbody>
     </table>
@@ -69,7 +74,10 @@ npm run test:report  # also report coverage and costs`;
   <Code code={calls} lang="clarity" themes={{ light: "github-light", dark: "github-dark" }} />
   <ul>
     <li><code>key</code> and <code>next-key</code> are 48-byte LMS public keys. <code>next-key</code> is optional except in <code>rotate-key</code>.</li>
-    <li><code>sig</code> is an LMS signature of 1,380 to 1,860 bytes.</li>
+    <li>
+      <code>sig</code> is an LMS signature of 780 to 1,860 bytes, by the
+      <a href={url("/vault/leaves/") + "#replacing-the-key"}>height and width</a> of the key.
+    </li>
     <li><code>sender</code> must be the caller.</li>
     <li><code>owner</code> in a deposit is the principal whose vault receives the asset.</li>
     <li><code>token</code> is the token's contract, and <code>id</code> is the ID of an NFT.</li>
@@ -114,7 +122,7 @@ npm run test:report  # also report coverage and costs`;
     </li>
   </ul>
 
-  <h2>Costs</h2>
+  <h2 id="costs">Costs</h2>
   <CostBars />
   <div class="table-scroll">
     <table>
@@ -124,7 +132,8 @@ npm run test:report  # also report coverage and costs`;
       <tbody>
         <tr><td><code>register</code></td><td class="num">28,000</td></tr>
         <tr><td><code>deposit-stx</code></td><td class="num">27,000</td></tr>
-        <tr><td>A signed call, with a key of height 5</td><td class="num">540,000 to 660,000</td></tr>
+        <tr><td>A signed call, with a key of height 5 and width 4</td><td class="num">540,000 to 660,000</td></tr>
+        <tr><td>A signed call, with a key of height 5 and width 8</td><td class="num">2,200,000 to 3,600,000</td></tr>
         <tr><td>For each 5 more levels of height</td><td class="num">add 15,000</td></tr>
         <tr><td>For naming a next key in a withdrawal or transfer</td><td class="num">add 8,000</td></tr>
       </tbody>
@@ -135,7 +144,10 @@ npm run test:report  # also report coverage and costs`;
       Runtime is one of the costs that Stacks meters for every transaction. A block allows 5,000,000,000 of it.
     </li>
     <li>Measured on simnet at epoch 4.1 with Clarity 7.</li>
-    <li>A withdrawal transaction is about 1.6 KB at height 5 and 2.1 KB at height 25. Most of it is the signature.</li>
+    <li>
+      A withdrawal transaction is about 1.6 KB at height 5 and 2.1 KB at height 25. Most of it is the signature. With a
+      key of width 8 it is 0.6 KB smaller.
+    </li>
   </ul>
 
   <h2>Limits</h2>
@@ -206,10 +218,17 @@ npm run test:report  # also report coverage and costs`;
   <p>The contracts need Clarinet 4 and Node.js:</p>
   <Code code={commands} lang="sh" themes={{ light: "github-light", dark: "github-dark" }} />
   <ul>
-    <li>The verifiers are tested against the RFC 9858 test vector for <code>LMS_SHA256_M24_H20</code>.</li>
+    <li>The verifiers are tested against the two RFC 9858 test vectors over SHA-256, one for each width.</li>
     <li>
       The signer in <code>clarity/tests/helpers</code> exists for the tests. Neither it nor the copy that draws this
       site's diagrams is hardened for real funds.
     </li>
   </ul>
 </Chapter>
+
+<style>
+  /* A contract's name stays on one line */
+  .name {
+    white-space: nowrap;
+  }
+</style>

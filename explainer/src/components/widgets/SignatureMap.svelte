@@ -1,23 +1,32 @@
 <script lang="ts">
-  // What the bytes of an LMS signature are, for each height of tree.
-  import { CHAINS, HASH_LEN, HEIGHTS, MAX_DIGIT } from "../../lib/lms.ts";
+  // What the bytes of an LMS signature are, for each height of tree and each
+  // width of digit that the vault takes.
+  import { HASH_LEN, HEIGHTS } from "../../lib/lms.ts";
+
+  // A one-time key whose digits are `bits` wide has `chains` chains of `steps` steps
+  const WIDTHS = [
+    { bits: 4, chains: 51, steps: 15 },
+    { bits: 8, chains: 26, steps: 255 },
+  ];
 
   let height = $state(5);
+  // Not a deep proxy, so that it can be compared with the entries of `WIDTHS`
+  let width = $state.raw(WIDTHS[0]);
 
-  const bytes = $derived(1260 + HASH_LEN * height);
   const signatures = $derived(2 ** height);
-  // For each leaf: 51 chain starts, 51 chains of 15 steps, the one-time
+  // For each leaf: the chain starts, every step of every chain, the one-time
   // public key and the leaf's hash. Then every node above the leaves.
-  const keyHashes = $derived(2 ** height * (CHAINS * (MAX_DIGIT + 1) + 2) + 2 ** height - 1);
+  const keyHashes = $derived(2 ** height * (width.chains * (width.steps + 1) + 2) + 2 ** height - 1);
 
   const parts = $derived([
     { name: "Leaf number", bytes: 4, cells: 0, kind: "meta" },
     { name: "One-time type", bytes: 4, cells: 0, kind: "meta" },
     { name: "Randomizer", bytes: HASH_LEN, cells: 1, kind: "random" },
-    { name: "51 chain values", bytes: CHAINS * HASH_LEN, cells: CHAINS, kind: "chains" },
+    { name: `${width.chains} chain values`, bytes: width.chains * HASH_LEN, cells: width.chains, kind: "chains" },
     { name: "Tree type", bytes: 4, cells: 0, kind: "meta" },
     { name: `${height} sibling hashes`, bytes: height * HASH_LEN, cells: height, kind: "path" },
   ]);
+  const bytes = $derived(parts.reduce((sum, part) => sum + part.bytes, 0));
 
   const round = (n: number) => Number(n.toPrecision(2)).toLocaleString("en-US");
   const count = (n: number) =>
@@ -41,6 +50,16 @@
       <div class="segmented" role="group" aria-labelledby="sigmap-height">
         {#each HEIGHTS as h}
           <button id="sigmap-height-{h}" aria-pressed={h === height} onclick={() => (height = h)}>{h}</button>
+        {/each}
+      </div>
+    </div>
+    <div class="field">
+      <span id="sigmap-width">Bits in a digit</span>
+      <div class="segmented" role="group" aria-labelledby="sigmap-width">
+        {#each WIDTHS as option}
+          <button id="sigmap-width-{option.bits}" aria-pressed={option === width} onclick={() => (width = option)}>
+            {option.bits}
+          </button>
         {/each}
       </div>
     </div>
@@ -76,7 +95,8 @@
   </div>
   <figcaption>
     A taller tree adds only one hash to the signature for each level, but making the key means building every leaf, so
-    that work doubles with each level.
+    that work doubles with each level. Digits of 8 bits take 25 chain values out of the signature, and make every leaf
+    cost about eight times as many hashes.
   </figcaption>
 </figure>
 

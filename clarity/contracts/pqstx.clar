@@ -26,11 +26,17 @@
 ;;
 ;; ## Choosing and replacing keys
 ;;
-;; - A key is an LMS public key. Its type sets the height `h` of its tree:
-;;   5, 10, 15, 20 or 25, for `2^h` signatures, from 32 to 33,554,432.
-;; - Use height 5 unless there is a reason not to. It gives the smallest
-;;   signature, and a key that runs out after 32 signatures keeps the
-;;   wallet's key replacement in regular use.
+;; - A key is an LMS public key. Its LMS type sets the height `h` of its
+;;   tree: 5, 10, 15, 20 or 25, for `2^h` signatures, from 32 to 33,554,432.
+;; - Its LM-OTS type sets the width `w` of its one-time keys: 4 or 8, the
+;;   bits of the message hash that each hash chain signs. A signature is
+;;   `1260 + 24h` bytes at width 4 and `660 + 24h` at width 8. Width 8 takes
+;;   about five times the runtime to verify, and about eight times the
+;;   hashing in the wallet.
+;; - Use height 5 and width 4 unless there is a reason not to. A key that
+;;   runs out after 32 signatures keeps the wallet's key replacement in
+;;   regular use.
+;; - The key that replaces a key can have another height or width.
 ;; - Replace a key while at least 5 to 10 leaves are left, not at the last
 ;;   leaf. Spare leaves let a wallet skip ahead when a transaction aborts or
 ;;   an earlier signature may still be pending.
@@ -79,10 +85,11 @@
 ;;   specifies it, and the signed messages use it too.
 ;; - The chain, contract and owner give every vault a tree of its own.
 ;;   Without them one leaf would sign a different message for each vault.
-;; - `types` gives every kind of tree secrets of its own. Without it the
-;;   trees of two heights at one key index would share their leaves. To
-;;   sign for a vault, take it from the vault's `key`. For a key that no
-;;   vault holds yet, it is what that key will start with.
+;; - `types` gives every kind of tree secrets of its own. Without it two
+;;   trees of different heights or widths at one key index would share the
+;;   secrets of their leaves. To sign for a vault, take it from the vault's
+;;   `key`. For a key that no vault holds yet, it is what that key will
+;;   start with.
 ;; - Treat the signature as a seed. It gives the tree of every vault that
 ;;   uses its path, on every chain.
 ;; - Use the secp256k1 key for nothing else and never export its public key:
@@ -112,7 +119,7 @@
 ;; - `r`: `0x406fbe8c7cf738e2052033ce9e066aaa3808d4a56bf327dfe6a47cbfe1bb71be`
 ;; - `s`: `0x15f792999928b1743bda8678a4bb7cee8aa09e67fbdd3b46097654b50159f2eb`,
 ;;   which is `n - s` of what RFC 6979 gives
-;; - `types`: `0x0000000a00000007`, for a tree of height 5
+;; - `types`: `0x0000000a00000007`, for height 5 and width 4
 ;; - `chain`: `u2147483648`
 ;; - `vault`: `'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM.pqstx`
 ;; - `owner`: `'ST1SJ3DTE5DN7X54YDH5D64R3BCB6A2AG2ZQ8YPD5`
