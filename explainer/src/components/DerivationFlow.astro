@@ -1,6 +1,6 @@
 ---
 // The steps from a seed phrase to a vault's public key, with the values of
-// the test vector in `pqstx.clar`.
+// the test vector in `clarity/README.md`.
 const steps = [
   {
     title: "Seed phrase",
@@ -77,7 +77,7 @@ const steps = [
     </li>
   </ol>
   <figcaption>
-    Everything above the last box is secret. Whoever has the signature in the third box can derive the key of every
+    Everything above the last box is secret, apart from I. Whoever has the signature in the third box can derive the key of every
     vault that uses its path, so a wallet treats it like the seed phrase itself.
   </figcaption>
 </figure>

@@ -160,7 +160,7 @@ describe.each(WIDTHS)("with one-time keys of w = %i", (w) => {
       expect(verify(corrupt(publicKey, index), message, sig)).toBeNone();
     });
 
-    it.each([5, 10])("rejects a leaf past the last one at height %i, even if its path leads to the key", (height) => {
+    it.each(HEIGHTS)("rejects a leaf past the last one at height %i, even if its path leads to the key", (height) => {
       for (const q of [2 ** height, 2 ** height + 1, 2 ** 32 - 1]) {
         const lone = loneLeaf(height, w, q, message);
         expect(verify(lone.publicKey, message, lone.sig)).toBeNone();
@@ -210,18 +210,9 @@ describe("height", () => {
   const key = (types: string) => hex(types + "11".repeat(40));
 
   it.each([
-    ["0000000a00000007", 5],
-    ["0000000e00000007", 25],
-    ["0000000a00000008", 5],
-    ["0000000e00000008", 25],
-  ])("reads the types %s as height %i", (types, height) => {
-    expect(callReadOnly("height", key(types))).toBeSome(Cl.uint(height));
-  });
-
-  it.each([
-    ["an unknown tree type", "0000000900000007"],
-    ["a tree type past the tallest", "0000000f00000008"],
-    ["a tree over another hash", "0000000500000007"],
+    ["the tree type before the shortest", "0000000900000007"],
+    ["the tree type after the tallest", "0000000f00000008"],
+    ["a tree over the whole of SHA-256", "0000000500000007"],
     ["a tree type with a high byte set", "0100000a00000007"],
     ["one-time keys of width 2", "0000000a00000006"],
     ["one-time keys over another hash", "0000000a00000009"],

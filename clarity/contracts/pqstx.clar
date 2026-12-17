@@ -310,7 +310,7 @@
 ;; WITHDRAWALS
 ;;
 ;; They return `(ok true)` if the asset was sent, and `(ok false)` if the
-;; signature was valid but the caller's balance was too low or the token's
+;; signature was valid but the caller does not have the asset or the token's
 ;; transfer failed. Either way the leaf has been used up.
 
 (define-public (withdraw-stx
@@ -359,7 +359,8 @@
 ;; TRANSFERS TO ANOTHER VAULT
 ;;
 ;; - They take the arguments of the SIP-010 or SIP-009 `transfer`, then the
-;;   next key and the signature as a withdrawal does.
+;;   next key and the signature as a withdrawal does. `transfer-ft` and
+;;   `transfer-nft` take the token contract first.
 ;; - `sender` must be the caller.
 ;; - The asset stays in this contract, and the token contract is not called.
 ;; - They return `(ok true)` if the asset moved, and `(ok false)` if the

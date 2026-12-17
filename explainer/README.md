@@ -10,7 +10,7 @@ two independent sections:
 
 ## Commands
 
-Requires Node.js 22 or later.
+Requires Node.js 22.23.4 or later.
 
 ```sh
 npm install
@@ -81,8 +81,8 @@ The site restates facts from `clarity/README.md` and the comments in
 |---|---|
 | Calls, results and error codes | `src/pages/vault/index.astro`, `src/pages/vault/reference.astro` |
 | Leaf rules | `src/lib/vault.ts`, `src/pages/vault/leaves.astro` |
-| Heights, widths and signature sizes | `src/pages/lms/one-time-signatures.astro`, `src/pages/lms/merkle-tree.astro`, `src/components/widgets/SignatureMap.svelte`, `src/pages/vault/leaves.astro`, `src/pages/index.astro` |
+| Heights, widths, chain counts and sizes | `src/pages/lms/index.astro`, `src/pages/lms/one-time-signatures.astro`, `src/pages/lms/merkle-tree.astro`, `src/components/widgets/OtsGrid.svelte`, `src/components/widgets/SignatureMap.svelte`, `src/components/PublicKeyMap.astro`, `src/pages/vault/leaves.astro`, `src/pages/vault/reference.astro`, `src/pages/index.astro`, `src/data/nav.ts` |
 | Fields of the signed messages | `src/components/widgets/MessageExplorer.svelte`, `src/pages/vault/messages.astro` |
-| Key derivation and its test vector | `src/components/DerivationFlow.astro`, `src/pages/vault/key-derivation.astro` |
-| Costs | `src/components/CostBars.astro`, `src/pages/vault/reference.astro` |
+| Key derivation and its test vector | `src/components/DerivationFlow.astro`, `src/pages/vault/key-derivation.astro`, `src/lib/lms.test.ts` |
+| Costs | `src/components/CostBars.astro`, `src/pages/vault/reference.astro`, `src/pages/vault/leaves.astro` |
 | Contracts and testnet address | `src/pages/vault/reference.astro`, `src/data/deployment.ts` |
