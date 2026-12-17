@@ -11,7 +11,7 @@ These contracts have not been audited.
 |---|---|
 | [`pqstx`](contracts/pqstx.clar) | Holds the assets and the keys, and is the pqSTX token |
 | [`lms`](contracts/lms.clar) | Verifies LMS signatures |
-| [`lmots`](contracts/lmots.clar) | Verifies the LM-OTS signature inside an LMS signature, for one-time keys of width 4 |
+| [`lmots-w4`](contracts/lmots-w4.clar) | Verifies the LM-OTS signature inside an LMS signature, for one-time keys of width 4 |
 | [`lmots-w8`](contracts/lmots-w8.clar) | The same for one-time keys of width 8 |
 
 ## Calls

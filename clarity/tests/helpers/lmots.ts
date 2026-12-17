@@ -20,7 +20,7 @@ export type Width = 4 | 8;
 export const WIDTHS: Width[] = [4, 8];
 
 const SETS = {
-  4: { name: "LMOTS_SHA256_N24_W4", contract: "lmots", type: 7, chains: 51 },
+  4: { name: "LMOTS_SHA256_N24_W4", contract: "lmots-w4", type: 7, chains: 51 },
   8: { name: "LMOTS_SHA256_N24_W8", contract: "lmots-w8", type: 8, chains: 26 },
 };
 

@@ -13,7 +13,7 @@ function corrupt(bytes: Uint8Array, index: number) {
   return copy;
 }
 
-// `lmots` verifies keys of width 4 and `lmots-w8` keys of width 8. They take
+// `lmots-w4` verifies keys of width 4 and `lmots-w8` keys of width 8. They take
 // the same arguments, so every test runs against both.
 describe.each(WIDTHS)("with w = %i", (w) => {
   const { contract, maxDigit, signatureLen } = otsParams(w);

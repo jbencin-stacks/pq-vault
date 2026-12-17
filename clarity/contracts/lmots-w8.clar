@@ -2,7 +2,7 @@
 ;; LMOTS_SHA256_N24_W8 (RFC 9858): SHA-256 truncated to 24 bytes, 26 hash
 ;; chains of up to 255 steps each.
 ;;
-;; `lmots.clar` verifies LMOTS_SHA256_N24_W4. A signature here is about half
+;; `lmots-w4.clar` verifies LMOTS_SHA256_N24_W4. A signature here is about half
 ;; as long, and takes about eight times as many hashes to make or to verify.
 ;;
 ;; A public key is `type || I || q || K` (48 bytes) and a signature is

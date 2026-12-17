@@ -2,7 +2,7 @@
 ;; LMS_SHA256_M24_H5 to LMS_SHA256_M24_H25 (RFC 9858): a Merkle tree of height
 ;; 5, 10, 15, 20 or 25 over SHA-256 truncated to 24 bytes, whose leaves are
 ;; LM-OTS keys. Those are of one of two kinds: LMOTS_SHA256_N24_W4 (see
-;; `lmots.clar`) or LMOTS_SHA256_N24_W8 (see `lmots-w8.clar`).
+;; `lmots-w4.clar`) or LMOTS_SHA256_N24_W8 (see `lmots-w8.clar`).
 ;;
 ;; A public key is `type || otstype || I || T[1]` (48 bytes) and a signature is
 ;; `q || ots-signature || type || path[0] || ... || path[h-1]`, as serialized
@@ -102,7 +102,7 @@
             (if w8
               (contract-call? .lmots-w8 candidate-key (concat i q) message
                 (unwrap-panic (as-max-len? (unwrap-panic (slice? sig u4 OTS_END_W8)) u652)))
-              (contract-call? .lmots candidate-key (concat i q) message
+              (contract-call? .lmots-w4 candidate-key (concat i q) message
                 (unwrap-panic (as-max-len? (unwrap-panic (slice? sig u4 OTS_END_W4)) u1252))))
             none))
           (node (+ leaves leaf))
