@@ -17,6 +17,8 @@ function corrupt(bytes: Uint8Array, index: number) {
 // the same arguments, so every test runs against both.
 describe.each(WIDTHS)("with w = %i", (w) => {
   const { contract, maxDigit, signatureLen } = otsParams(w);
+  /** The type code of the width that this contract does not verify */
+  const otherType = otsParams(w === 4 ? 8 : 4).typeBytes;
 
   const callReadOnly = (fn: string, ...args: Uint8Array[]) =>
     simnet.callReadOnlyFn(contract, fn, args.map(Cl.buffer), deployer).result;
@@ -110,6 +112,13 @@ describe.each(WIDTHS)("with w = %i", (w) => {
       expect(verify(corrupt(publicKey, index), message, sig)).toBeBool(false);
     });
 
+    // The type is not hashed, so only the comparison with the contract's own
+    // type code keeps these out
+    it("rejects a signature or a public key that names the other width", () => {
+      expect(verify(publicKey, message, concat(otherType, sig.subarray(4)))).toBeBool(false);
+      expect(verify(concat(otherType, publicKey.subarray(4)), message, sig)).toBeBool(false);
+    });
+
     it("rejects a truncated signature or public key", () => {
       expect(verify(publicKey, message, sig.subarray(0, signatureLen - 1))).toBeBool(false);
       expect(verify(publicKey.subarray(0, 47), message, sig)).toBeBool(false);
@@ -119,6 +128,20 @@ describe.each(WIDTHS)("with w = %i", (w) => {
   describe("candidate-key", () => {
     it("returns none if the key identifiers have the wrong length", () => {
       expect(callReadOnly("candidate-key", publicKey.subarray(4, 23), message, sig)).toBeNone();
+    });
+
+    it("returns none if the signature names the other width", () => {
+      const iq = publicKey.subarray(4, 24);
+      expect(callReadOnly("candidate-key", iq, message, sig)).toBeSome(Cl.buffer(publicKey.subarray(24)));
+      expect(callReadOnly("candidate-key", iq, message, concat(otherType, sig.subarray(4)))).toBeNone();
+    });
+  });
+
+  describe("is-public-key", () => {
+    it("accepts only a key of 48 bytes that names this width", () => {
+      expect(callReadOnly("is-public-key", publicKey)).toBeBool(true);
+      expect(callReadOnly("is-public-key", concat(otherType, publicKey.subarray(4)))).toBeBool(false);
+      expect(callReadOnly("is-public-key", publicKey.subarray(0, 47))).toBeBool(false);
     });
   });
 });

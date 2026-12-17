@@ -328,7 +328,7 @@ Measured by `npm run bench`, on simnet at epoch 4.1 with Clarity 7:
 | `withdraw-*`, `transfer-*` and `rotate-key`, with a key of height 5 and width 8 | 1,300,000 to 2,400,000 |
 | The same with a key of height 5 and width 4 | 480,000 to 600,000 |
 | For each 5 more levels of height | add 15,000 |
-| For naming a next key in a withdrawal or transfer | add 8,000 |
+| For naming a next key in a withdrawal or transfer | add 9,000 |
 
 - The range is that of the one-time signature, whose cost depends on the
   message.
@@ -351,6 +351,7 @@ npm install
 npm test             # run the tests on simnet
 npm run test:report  # also report coverage and costs
 npm run bench        # measure the figures under Costs
+npm run typecheck    # type-check the tests and the benchmark
 ```
 
 - The verifiers are tested against the two RFC 9858 test vectors over
