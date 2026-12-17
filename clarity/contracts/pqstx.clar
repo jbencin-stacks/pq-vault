@@ -117,6 +117,12 @@
 ;; - `I`: `0x17a6d3e8354e61bf11bed7af3c117117`
 ;; - Root of the tree of height 5:
 ;;   `0x4891ddf2850a3fa176d9d87421ff49c1adb62f72f9beca70`
+;;
+;; With `types` `0x0000000a00000008`, for height 5 and width 8:
+;;
+;; - `SEED`: `0x83e5d0eff1299e371cb7ae7102fb65aee6ce04fd89ea7b1c`
+;; - `I`: `0x3c837fd54be0f13dc2d47a858cc2edeb`
+;; - Root: `0xd19824773b8b5867afd7aac3877de1d8b4971f024f49280d`
 
 (impl-trait 'SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE.sip-010-trait-ft-standard.sip-010-trait)
 (use-trait ft-trait 'SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE.sip-010-trait-ft-standard.sip-010-trait)

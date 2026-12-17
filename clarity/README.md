@@ -259,6 +259,7 @@ The seed phrase is public. Never use it to secure funds.
 | Public key, height 5 | `0000000a0000000717a6d3e8354e61bf11bed7af3c1171174891ddf2850a3fa176d9d87421ff49c1adb62f72f9beca70` |
 | Public key at `key_index` 1 | `0000000a00000007ae048784702cfc55097613dda21868e017173c649fa7ebc18648c8e79c78446576cc3359c26710c4` |
 | Public key, height 10 | `0000000b00000007f23f60ef9634c4d966c9ff1435126904c011b0be8154f58326c9baa87e9eb63c9910b003c1c1c035` |
+| Seed, width 8 | `83e5d0eff1299e371cb7ae7102fb65aee6ce04fd89ea7b1c` |
 | Public key, width 8 | `0000000a000000083c837fd54be0f13dc2d47a858cc2edebd19824773b8b5867afd7aac3877de1d8b4971f024f49280d` |
 
 The tuple that is hashed, where `signature` is `r` and then `s`:

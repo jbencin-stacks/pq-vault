@@ -91,7 +91,10 @@ describe("the test vector", () => {
     );
   });
 
-  it("gives another tree for one-time keys of width 8", () => {
+  it("gives another seed, I and tree for one-time keys of width 8", () => {
+    const other = secrets(hashInput(sig, keyTypes(5, 8), VAULT.chainId, VAULT.vault, VAULT.owner));
+    expect(toHex(other.seed)).toBe("83e5d0eff1299e371cb7ae7102fb65aee6ce04fd89ea7b1c");
+    expect(toHex(other.i)).toBe("3c837fd54be0f13dc2d47a858cc2edeb");
     expect(toHex(deriveTree(MNEMONIC, VAULT, 5, 8).publicKey())).toBe(
       "0000000a000000083c837fd54be0f13dc2d47a858cc2edebd19824773b8b5867afd7aac3877de1d8b4971f024f49280d",
     );
