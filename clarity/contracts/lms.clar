@@ -96,13 +96,14 @@
            (< leaf leaves))
       none)
     (let ((i (unwrap-panic (as-max-len? (unwrap-panic (slice? key u8 u24)) u16)))
-          (ots (unwrap-panic (slice? sig u4 ots-end)))
+          ;; The one-time signature is sliced out in each branch, because
+          ;; giving it a name first costs more.
           (k (unwrap!
             (if w8
               (contract-call? .lmots-w8 candidate-key (concat i q) message
-                (unwrap-panic (as-max-len? ots u652)))
+                (unwrap-panic (as-max-len? (unwrap-panic (slice? sig u4 OTS_END_W8)) u652)))
               (contract-call? .lmots candidate-key (concat i q) message
-                (unwrap-panic (as-max-len? ots u1252))))
+                (unwrap-panic (as-max-len? (unwrap-panic (slice? sig u4 OTS_END_W4)) u1252))))
             none))
           (node (+ leaves leaf))
           (root (get value (fold climb-five
