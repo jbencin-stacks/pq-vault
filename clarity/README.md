@@ -324,7 +324,7 @@ Measured by `npm run bench`, on simnet at epoch 4.1 with Clarity 7:
 |---|---|
 | `register` | 30,000 |
 | `deposit-stx` | 28,000 |
-| `withdraw-*`, `transfer-*` and `rotate-key`, with a key of height 5 and width 4 | 540,000 to 660,000 |
+| `withdraw-*`, `transfer-*` and `rotate-key`, with a key of height 5 and width 4 | 480,000 to 600,000 |
 | The same with a key of height 5 and width 8 | 1,300,000 to 2,400,000 |
 | For each 5 more levels of height | add 15,000 |
 | For naming a next key in a withdrawal or transfer | add 8,000 |

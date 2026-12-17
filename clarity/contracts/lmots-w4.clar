@@ -31,6 +31,9 @@
 ;; index that marks the end of a chain. One byte each.
 (define-constant STEPS 0x000102030405060708090a0b0c0d0e0f)
 
+;; The same indexes from 0x04 on, four to an entry, for `chain-step-4`
+(define-constant STEPS_4 (list 0x04050607 0x08090a0b 0x0c0d0e0f))
+
 ;; One divisor for each byte of `q`, to split off its high digit
 (define-constant SIXTEENS (list
   u16 u16 u16 u16 u16 u16 u16 u16 u16 u16 u16 u16
@@ -63,17 +66,44 @@
       (unwrap-panic (slice? input u0 u22)) next (unwrap-panic (slice? (sha256 input) u0 u24)))
     u47)))
 
+;; Four steps of a chain at once. `input` is what the first of them hashes
+;; and `next` holds the indexes of the four steps after it. Returns what the
+;; last of those hashes.
+;;
+;; The hashes are written out, the first of them innermost, because checking
+;; a signature costs about 10% less this way than with a `fold` iteration for
+;; each step.
+(define-private (chain-step-4 (next (buff 4)) (input (buff 47)))
+  (let ((prefix (unwrap-panic (slice? input u0 u22))))
+    (unwrap-panic (as-max-len?
+      (concat prefix (unwrap-panic (element-at? next u3))
+        (unwrap-panic (slice? (sha256 (concat prefix (unwrap-panic (element-at? next u2))
+        (unwrap-panic (slice? (sha256 (concat prefix (unwrap-panic (element-at? next u1))
+        (unwrap-panic (slice? (sha256 (concat prefix (unwrap-panic (element-at? next u0))
+        (unwrap-panic (slice? (sha256 input) u0 u24))
+        )) u0 u24)))) u0 u24)))) u0 u24)))
+      u47))))
+
 ;; Finish chain `i` from the signature's `y[i]`. `digit` is the hex digit of
 ;; the message hash that says how many steps the signer already took.
+;;
+;; The steps are taken one at a time up to an index that is one less than a
+;; multiple of four, and four at a time from there.
 (define-private (chain
     (i (buff 2)) (iq (buff 20)) (digit (string-ascii 1)) (y (optional (buff 1252))))
-  (let ((j (unwrap-panic (index-of? "0123456789abcdef" digit))))
+  (let ((j (unwrap-panic (index-of? "0123456789abcdef" digit)))
+        ;; The entry of `STEPS_4` that the single steps lead up to, counted
+        ;; from 1
+        (entry (/ (+ j u4) u4)))
     (unwrap-panic (slice?
-      (fold chain-step
-        ;; No steps remain for digit 15
-        (default-to 0x (slice? STEPS (+ j u1) u16))
-        (unwrap-panic (as-max-len?
-          (concat iq i (unwrap-panic (element-at? STEPS j)) (unwrap-panic y)) u47)))
+      (fold chain-step-4
+        ;; No four steps remain from digit 12 on
+        (default-to (list) (slice? STEPS_4 (- entry u1) u3))
+        (fold chain-step
+          ;; No steps remain for digit 15
+          (default-to 0x (slice? STEPS (+ j u1) (* u4 entry)))
+          (unwrap-panic (as-max-len?
+            (concat iq i (unwrap-panic (element-at? STEPS j)) (unwrap-panic y)) u47))))
       u23 u47))))
 
 (define-private (append-z (z (buff 47)) (zs (buff 192)))
