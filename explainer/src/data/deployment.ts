@@ -1,7 +1,7 @@
 // Where the contracts are deployed. Testnet only, so far.
 
-/** The principal that deployed `pqstx`, `lms` and `lmots` on testnet */
-export const TESTNET_DEPLOYER = "ST1EQE9TQSR4YWVK4V03TXJ6356Q98C6HED35G2M3";
+/** The principal that deployed `pqstx`, `lms`, `lmots-w4` and `lmots-w8` on testnet */
+export const TESTNET_DEPLOYER = "ST22AD155SXP2B6GKCVAXKXW0RC6MVE6YWFRSQV80";
 
 /** The vault contract on testnet */
 export const TESTNET_VAULT = `${TESTNET_DEPLOYER}.pqstx`;

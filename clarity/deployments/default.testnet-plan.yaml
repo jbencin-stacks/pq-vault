@@ -9,17 +9,17 @@ plan:
     transactions:
     - transaction-type: requirement-publish
       contract-id: SP2PABAF9FTAJYNFZH93XENAJ8FVY99RRM50D2JG9.nft-trait
-      remap-sender: ST1EQE9TQSR4YWVK4V03TXJ6356Q98C6HED35G2M3
+      remap-sender: ST22AD155SXP2B6GKCVAXKXW0RC6MVE6YWFRSQV80
       remap-principals:
-        SP2PABAF9FTAJYNFZH93XENAJ8FVY99RRM50D2JG9: ST1EQE9TQSR4YWVK4V03TXJ6356Q98C6HED35G2M3
+        SP2PABAF9FTAJYNFZH93XENAJ8FVY99RRM50D2JG9: ST22AD155SXP2B6GKCVAXKXW0RC6MVE6YWFRSQV80
       cost: 4680
       path: .cache/requirements/SP2PABAF9FTAJYNFZH93XENAJ8FVY99RRM50D2JG9.nft-trait.clar
       clarity-version: 7
     - transaction-type: requirement-publish
       contract-id: SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE.sip-010-trait-ft-standard
-      remap-sender: ST1EQE9TQSR4YWVK4V03TXJ6356Q98C6HED35G2M3
+      remap-sender: ST22AD155SXP2B6GKCVAXKXW0RC6MVE6YWFRSQV80
       remap-principals:
-        SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE: ST1EQE9TQSR4YWVK4V03TXJ6356Q98C6HED35G2M3
+        SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE: ST22AD155SXP2B6GKCVAXKXW0RC6MVE6YWFRSQV80
       cost: 8400
       path: >-
         .cache/requirements/SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE.sip-010-trait-ft-standard.clar
@@ -28,23 +28,30 @@ plan:
   - id: 1
     transactions:
     - transaction-type: contract-publish
-      contract-name: lmots
-      expected-sender: ST1EQE9TQSR4YWVK4V03TXJ6356Q98C6HED35G2M3
-      cost: 178016
-      path: contracts/lmots.clar
+      contract-name: lmots-w4
+      expected-sender: ST22AD155SXP2B6GKCVAXKXW0RC6MVE6YWFRSQV80
+      cost: 176927
+      path: contracts/lmots-w4.clar
+      anchor-block-only: true
+      clarity-version: 7
+    - transaction-type: contract-publish
+      contract-name: lmots-w8
+      expected-sender: ST22AD155SXP2B6GKCVAXKXW0RC6MVE6YWFRSQV80
+      cost: 177086
+      path: contracts/lmots-w8.clar
       anchor-block-only: true
       clarity-version: 7
     - transaction-type: contract-publish
       contract-name: lms
-      expected-sender: ST1EQE9TQSR4YWVK4V03TXJ6356Q98C6HED35G2M3
-      cost: 177643
+      expected-sender: ST22AD155SXP2B6GKCVAXKXW0RC6MVE6YWFRSQV80
+      cost: 176400
       path: contracts/lms.clar
       anchor-block-only: true
       clarity-version: 7
     - transaction-type: contract-publish
       contract-name: pqstx
-      expected-sender: ST1EQE9TQSR4YWVK4V03TXJ6356Q98C6HED35G2M3
-      cost: 176009
+      expected-sender: ST22AD155SXP2B6GKCVAXKXW0RC6MVE6YWFRSQV80
+      cost: 179934
       path: contracts/pqstx.clar
       anchor-block-only: true
       clarity-version: 7
