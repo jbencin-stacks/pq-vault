@@ -1,10 +1,9 @@
 // LMS signing (RFC 8554) for LMS_SHA256_M24_H5 to LMS_SHA256_M24_H25 with
-// LMOTS_SHA256_N24_W4 (RFC 9858). The contract only verifies, so the tests
-// need this to produce signatures.
+// LMOTS_SHA256_N24_W4 or LMOTS_SHA256_N24_W8 (RFC 9858). The contract only
+// verifies, so the tests need this to produce signatures.
 
-import { concat, hash, OneTimeKey, u32 } from "./lmots";
+import { concat, hash, OneTimeKey, otsParams, u32, Width } from "./lmots";
 
-const OTS_TYPE = u32(7);
 const D_LEAF = Uint8Array.of(0x82, 0x82);
 const D_INTR = Uint8Array.of(0x83, 0x83);
 
@@ -19,8 +18,11 @@ export const nodeHash = (i: Uint8Array, node: number, left: Uint8Array, right: U
   hash(i, u32(node), D_INTR, left, right);
 
 /** `type || otstype || I || T[1]` */
-export const lmsPublicKey = (height: number, i: Uint8Array, root: Uint8Array) =>
-  concat(lmsType(height), OTS_TYPE, i, root);
+export const lmsPublicKey = (height: number, w: Width, i: Uint8Array, root: Uint8Array) =>
+  concat(lmsType(height), otsParams(w).typeBytes, i, root);
+
+/** The length of a signature: `q`, the one-time signature, `type` and the path. */
+export const lmsSignatureLen = (height: number, w: Width) => 8 + otsParams(w).signatureLen + 24 * height;
 
 /** `q || ots-signature || type || path[0] || ... || path[h-1]` */
 export const lmsSignature = (height: number, q: number, otsSignature: Uint8Array, path: Uint8Array[]) =>
@@ -36,14 +38,20 @@ export class Tree {
    * @param i The 16-byte identifier of this tree
    * @param height 5, 10, 15, 20 or 25. A tree is only built as far as it is
    *   used, but a public key or a signature needs all of it.
+   * @param w The width of the one-time keys
    */
-  constructor(private readonly seed: Uint8Array, readonly i: Uint8Array, readonly height: number) {
+  constructor(
+    private readonly seed: Uint8Array,
+    readonly i: Uint8Array,
+    readonly height: number,
+    readonly w: Width,
+  ) {
     this.leaves = 2 ** height;
   }
 
   /** The one-time key at leaf `q`. */
   leaf(q: number) {
-    return new OneTimeKey(this.seed, this.i, q);
+    return new OneTimeKey(this.seed, this.i, q, this.w);
   }
 
   /** `T[node]`: the root is node 1, and the leaves are nodes `2^h` to `2^(h+1) - 1`. */
@@ -60,7 +68,7 @@ export class Tree {
   }
 
   publicKey() {
-    return lmsPublicKey(this.height, this.i, this.node(1));
+    return lmsPublicKey(this.height, this.w, this.i, this.node(1));
   }
 
   /**

@@ -1,24 +1,31 @@
 ;; LMS signature verification (RFC 8554) for the parameter sets
 ;; LMS_SHA256_M24_H5 to LMS_SHA256_M24_H25 (RFC 9858): a Merkle tree of height
 ;; 5, 10, 15, 20 or 25 over SHA-256 truncated to 24 bytes, whose leaves are
-;; LM-OTS keys (see `lmots.clar`).
+;; LM-OTS keys. Those are of one of two kinds: LMOTS_SHA256_N24_W4 (see
+;; `lmots.clar`) or LMOTS_SHA256_N24_W8 (see `lmots-w8.clar`).
 ;;
 ;; A public key is `type || otstype || I || T[1]` (48 bytes) and a signature is
-;; `q || ots-signature || type || path[0] || ... || path[h-1]` (1260 + 24h
-;; bytes), as serialized in RFC 8554. `type` gives the height `h`, `T[1]` is
-;; the root of the tree and `q` is the leaf that signed.
+;; `q || ots-signature || type || path[0] || ... || path[h-1]`, as serialized
+;; in RFC 8554: 1260 + 24h bytes with W4 and 660 + 24h bytes with W8. `type`
+;; gives the height `h`, `otstype` the kind of one-time key, `T[1]` is the root
+;; of the tree and `q` is the leaf that signed.
 ;;
 ;; A leaf must sign only one message. Two signatures from the same leaf let an
 ;; attacker forge others.
 
-;; `type || otstype` for each height, lowest first
+;; `type || otstype` for each height, lowest first: the five with
+;; LMOTS_SHA256_N24_W4, then the five with LMOTS_SHA256_N24_W8
 (define-constant KEY_TYPES (list
   0x0000000a00000007 0x0000000b00000007 0x0000000c00000007 0x0000000d00000007
-  0x0000000e00000007))
+  0x0000000e00000007
+  0x0000000a00000008 0x0000000b00000008 0x0000000c00000008 0x0000000d00000008
+  0x0000000e00000008))
 
 (define-constant PUBLIC_KEY_LEN u48)
-;; Without the path
-(define-constant SIGNATURE_LEN u1260)
+
+;; Where the one-time signature ends in a signature: `q` comes before it
+(define-constant OTS_END_W4 u1256)
+(define-constant OTS_END_W8 u656)
 
 ;; Domain separators
 (define-constant D_LEAF 0x8282)
@@ -63,7 +70,7 @@
 (define-read-only (height (key (buff 48)))
   (if (is-eq (len key) PUBLIC_KEY_LEN)
     (match (index-of? KEY_TYPES (unwrap-panic (as-max-len? (unwrap-panic (slice? key u0 u8)) u8)))
-      index (some (* u5 (+ index u1)))
+      index (some (* u5 (+ (mod index u5) u1)))
       none)
     none))
 
@@ -77,18 +84,25 @@
         (leaves (pow u2 h))
         (q (unwrap! (as-max-len? (unwrap! (slice? sig u0 u4) none) u4) none))
         (leaf (buff-to-uint-be q))
-        (end (+ SIGNATURE_LEN (* u24 h)))
+        ;; The last byte of `otstype`. `height` allows only the two kinds.
+        (w8 (is-eq (element-at? key u7) (some 0x08)))
+        (ots-end (if w8 OTS_END_W8 OTS_END_W4))
+        (end (+ ots-end u4 (* u24 h)))
         ;; `type || path`, or nothing if the signature is too short
-        (tail (unwrap! (slice? sig u1256 end) none)))
+        (tail (unwrap! (slice? sig ots-end end) none)))
     (asserts!
       (and (is-eq (len sig) end)
            (is-eq (slice? tail u0 u4) (slice? key u0 u4))
            (< leaf leaves))
       none)
     (let ((i (unwrap-panic (as-max-len? (unwrap-panic (slice? key u8 u24)) u16)))
+          (ots (unwrap-panic (slice? sig u4 ots-end)))
           (k (unwrap!
-            (contract-call? .lmots candidate-key (concat i q) message
-              (unwrap-panic (as-max-len? (unwrap-panic (slice? sig u4 u1256)) u1252)))
+            (if w8
+              (contract-call? .lmots-w8 candidate-key (concat i q) message
+                (unwrap-panic (as-max-len? ots u652)))
+              (contract-call? .lmots candidate-key (concat i q) message
+                (unwrap-panic (as-max-len? ots u1252))))
             none))
           (node (+ leaves leaf))
           (root (get value (fold climb-five

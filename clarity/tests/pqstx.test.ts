@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { Cl, ClarityValue, cvToValue } from "@stacks/transactions";
 import { beforeEach, describe, expect, it } from "vitest";
-import { hash } from "./helpers/lmots";
+import { hash, Width, WIDTHS } from "./helpers/lmots";
 import { lmsPublicKey, Tree } from "./helpers/lms";
 
 const ERR_ALREADY_REGISTERED = Cl.uint(100);
@@ -27,17 +27,19 @@ const proxy = `${deployer}.proxy`;
 
 /** The height of the trees that the vaults in these tests start with. */
 const HEIGHT = 5;
+/** The width of their one-time keys. The vault itself never looks at it. */
+const WIDTH: Width = 4;
 const LAST_LEAF = 2 ** HEIGHT - 1;
 
 const trees = new Map<string, Tree>();
 
 /** The tree whose root is `owner`'s key number `keyIndex`. */
-function treeOf(owner: string, keyIndex = 0, height = HEIGHT) {
-  const name = `${owner} ${keyIndex} ${height}`;
+function treeOf(owner: string, keyIndex = 0, height = HEIGHT, w = WIDTH) {
+  const name = `${owner} ${keyIndex} ${height} ${w}`;
   let tree = trees.get(name);
   if (!tree) {
     const encode = (s: string) => new TextEncoder().encode(s);
-    tree = new Tree(hash(encode(`seed ${name}`)), hash(encode(`I ${name}`)).subarray(0, 16), height);
+    tree = new Tree(hash(encode(`seed ${name}`)), hash(encode(`I ${name}`)).subarray(0, 16), height, w);
     trees.set(name, tree);
   }
   return tree;
@@ -235,10 +237,10 @@ describe("register", () => {
     expectVault(alice, 0);
   });
 
-  it("accepts a key of any standard height", () => {
+  it.each(WIDTHS)("accepts a key of any standard height with one-time keys of w = %i", (w) => {
     [5, 10, 15, 20, 25].forEach((height, n) => {
       const owner = accounts.get(`wallet_${n + 1}`)!;
-      const key = Cl.buffer(lmsPublicKey(height, new Uint8Array(16).fill(n), new Uint8Array(24).fill(n)));
+      const key = Cl.buffer(lmsPublicKey(height, w, new Uint8Array(16).fill(n), new Uint8Array(24).fill(n)));
       expect(call("register", [key], owner)).toBeOk(Cl.bool(true));
       expectVault(owner, 0, 0, key);
     });
@@ -991,6 +993,63 @@ describe("a signature that names a next key", () => {
     expect(withdraw(alice, withdrawal, 1000, { keyIndex: 1, tree: tall })).toBeOk(Cl.bool(true));
     expectVault(alice, 1001, 1, nextKey);
     expect(withdraw(alice, withdrawal, 1023, { keyIndex: 1, tree: tall })).toBeErr(ERR_NEXT_KEY_REQUIRED);
+  });
+});
+
+// A key names the width of its one-time keys, so the owner chooses it key by
+// key. The tests above use one width, because the vault leaves it to `lms`.
+describe.each(WIDTHS)("a vault whose key has one-time keys of w = %i", (w) => {
+  const other: Width = w === 4 ? 8 : 4;
+  const withdrawal: Withdrawal = { asset: "stx", amount: 10, recipient: carol };
+  const transfer: Transfer = { asset: "stx", amount: 10, sender: alice, recipient: bob };
+  const tree = treeOf(alice, 0, HEIGHT, w);
+  const key = Cl.buffer(tree.publicKey());
+
+  beforeEach(() => {
+    call("register", [key], alice);
+    register(bob);
+    depositStx(100, alice);
+  });
+
+  it("withdraws, transfers and replaces its key", () => {
+    expect(withdraw(alice, withdrawal, 0, { tree })).toBeOk(Cl.bool(true));
+    expect(transferAs(transfer, 1, { tree })).toBeOk(Cl.bool(true));
+    expect(stxBalance(alice)).toBeOk(Cl.uint(80));
+    expect(stxBalance(bob)).toBeOk(Cl.uint(10));
+    expectVault(alice, 2, 0, key);
+    const nextKey = Cl.buffer(treeOf(alice, 1, HEIGHT, w).publicKey());
+    expect(rotate(alice, nextKey, 2, { tree })).toBeOk(Cl.bool(true));
+    expectVault(alice, 0, 1, nextKey);
+  });
+
+  it("uses up its leaves, and must name a next key at the last", () => {
+    expect(withdraw(alice, withdrawal, 3, { tree })).toBeOk(Cl.bool(true));
+    expect(withdraw(alice, withdrawal, 3, { tree })).toBeErr(ERR_LEAF_USED);
+    expect(withdraw(alice, withdrawal, LAST_LEAF, { tree })).toBeErr(ERR_NEXT_KEY_REQUIRED);
+    expectVault(alice, 4, 0, key);
+  });
+
+  it("rejects a signature that does not match the withdrawal", () => {
+    const authorization = authorize(alice, withdrawal, 0, { tree });
+    expect(submit(alice, { ...withdrawal, amount: 11 }, authorization)).toBeErr(ERR_INVALID_SIGNATURE);
+    expect(stxBalance(alice)).toBeOk(Cl.uint(100));
+    expectVault(alice, 0, 0, key);
+  });
+
+  it("can move to a key of the other width, and back", () => {
+    const second = treeOf(alice, 1, HEIGHT, other);
+    const secondKey = Cl.buffer(second.publicKey());
+    expect(withdraw(alice, withdrawal, 0, { tree, nextKey: secondKey })).toBeOk(Cl.bool(true));
+    expectVault(alice, 0, 1, secondKey);
+    // The first key no longer signs
+    expect(withdraw(alice, withdrawal, 1, { keyIndex: 1, tree })).toBeErr(ERR_INVALID_SIGNATURE);
+
+    const third = treeOf(alice, 2, HEIGHT, w);
+    const thirdKey = Cl.buffer(third.publicKey());
+    expect(rotate(alice, thirdKey, 0, { keyIndex: 1, tree: second })).toBeOk(Cl.bool(true));
+    expect(withdraw(alice, withdrawal, 0, { keyIndex: 2, tree: third })).toBeOk(Cl.bool(true));
+    expectVault(alice, 1, 2, thirdKey);
+    expect(stxBalance(alice)).toBeOk(Cl.uint(80));
   });
 });
 

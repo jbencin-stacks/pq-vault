@@ -4,7 +4,7 @@
 
 import { createHash, createHmac, pbkdf2Sync } from "node:crypto";
 import { Cl, serializeCVBytes, signMessageHashRsv } from "@stacks/transactions";
-import { concat, u32 } from "./lmots";
+import { concat, u32, Width } from "./lmots";
 import { Tree } from "./lms";
 
 const CURVE_ORDER = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
@@ -72,9 +72,12 @@ export type Vault = {
   owner: string;
 };
 
-/** The tree of height `height` that holds a vault's key number `keyIndex`. */
-export function deriveTree(mnemonic: string, v: Vault, height = 5) {
+/**
+ * The tree of height `height` that holds a vault's key number `keyIndex`. Its
+ * leaves are one-time keys of width `w`.
+ */
+export function deriveTree(mnemonic: string, v: Vault, height = 5, w: Width = 4) {
   const sig = signature(signingKey(mnemonic, v.account, v.keyIndex));
   const { seed, i } = secrets(hashInput(sig, v.chainId, v.vault, v.owner));
-  return new Tree(seed, i, height);
+  return new Tree(seed, i, height, w);
 }

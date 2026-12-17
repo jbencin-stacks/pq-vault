@@ -18,6 +18,11 @@ path = "contracts/lmots.clar"
 clarity_version = 7
 epoch = "latest"
 
+[contracts.lmots-w8]
+path = "contracts/lmots-w8.clar"
+clarity_version = 7
+epoch = "latest"
+
 [contracts.lms]
 path = "contracts/lms.clar"
 clarity_version = 7
