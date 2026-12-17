@@ -104,52 +104,42 @@ import Chapter from "../../layouts/Chapter.astro";
     <li><code>rotate-key</code> replaces the key and does nothing else.</li>
   </ul>
   <p>
-    Either way <code>key-index</code> goes up by one and <code>leaf</code> returns to 0. The next key can have a
-    different height, and one-time keys of a different width. The wallet chooses both for every key.
+    Either way <code>key-index</code> goes up by one and <code>leaf</code> returns to 0. The wallet chooses two things
+    for every key:
   </p>
+  <ul>
+    <li>The <strong>height</strong> of its tree, which sets how many times it can sign.</li>
+    <li>
+      The <strong>width</strong> of its one-time keys: the number of bits of the message hash that each hash chain
+      signs. <a href={url("/lms/one-time-signatures/") + "#width"}>A greater width</a> gives a shorter signature that
+      takes more hashing.
+    </li>
+  </ul>
   <div class="table-scroll">
     <table>
       <thead>
         <tr>
-          <th>Height</th><th class="num">Signatures per key</th><th class="num">Signature bytes at width 8</th><th>Good for</th>
+          <th>Key</th><th class="num">Signatures per key</th><th class="num">Signature bytes</th><th>Good for</th>
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td>5, the recommended default</td>
+          <td>Height 5, width 8: the recommended default</td>
           <td class="num">32</td>
           <td class="num">780</td>
-          <td>The smallest signature of the five. Keys run out often, which keeps key replacement in regular use</td>
+          <td>The smallest signature. Keys run out often, which keeps key replacement in regular use</td>
         </tr>
         <tr>
-          <td>10, 15, 20 or 25</td>
+          <td>Height 10, 15, 20 or 25, width 8</td>
           <td class="num">1,024 to 33,554,432</td>
           <td class="num">900 to 1,260</td>
           <td>
             Vaults that sign often. The key takes <a href={url("/lms/merkle-tree/")}>much longer to make</a>
           </td>
         </tr>
-      </tbody>
-    </table>
-  </div>
-  <p>
-    The width is the number of bits of the message hash that each hash chain of a one-time key signs.
-    <a href={url("/lms/one-time-signatures/") + "#width"}>A greater width</a> gives a shorter signature that takes more
-    hashing:
-  </p>
-  <div class="table-scroll">
-    <table>
-      <thead>
-        <tr><th>Width</th><th class="num">Signature bytes at height 5</th><th>Good for</th></tr>
-      </thead>
-      <tbody>
         <tr>
-          <td>8, the recommended default</td>
-          <td class="num">780</td>
-          <td>The smallest transaction</td>
-        </tr>
-        <tr>
-          <td>4</td>
+          <td>Height 5, width 4</td>
+          <td class="num">32</td>
           <td class="num">1,380</td>
           <td>
             The least work. The wallet hashes about an eighth as much, and the call
@@ -161,27 +151,8 @@ import Chapter from "../../layouts/Chapter.astro";
   </div>
 
   <h2>What a wallet must get right</h2>
-  <ul>
-    <li>
-      <strong>Never sign two different messages with one leaf.</strong> Record a leaf as used before its signature
-      leaves the device. If in doubt, skip it.
-    </li>
-    <li>
-      <strong>Treat the leaf of an aborted transaction as used.</strong> Its signature is public, even though the
-      vault's count did not move.
-    </li>
-    <li>
-      <strong>Replace the key early</strong>, while 5 to 10 leaves are left. After the last leaf there is nothing to
-      skip to.
-    </li>
-    <li>
-      <strong>Check the next key before signing.</strong> A next key that is well formed but wrong, such as one from a
-      seed the wallet does not have, locks the vault for good.
-    </li>
-    <li>
-      <strong>Never go back to a key the vault held before.</strong> The vault would start it again at leaf 0, and its
-      leaves have already signed.
-    </li>
-  </ul>
-  <p>The <a href={url("/vault/reference/")}>reference</a> has the full checklist for wallets.</p>
+  <p>
+    The vault counts only the signatures it accepts. Keeping each leaf to one message is the wallet's job, and the
+    reference has a <a href={url("/vault/reference/") + "#checklist"}>checklist for wallets</a>.
+  </p>
 </Chapter>
