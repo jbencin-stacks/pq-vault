@@ -1,4 +1,8 @@
-// Where the contracts are deployed. Testnet only, so far.
+// Where the contracts are deployed, testnet only so far, and where their
+// source is.
+
+/** The repository of the contracts and of this site */
+export const REPOSITORY = "https://github.com/jbencin-stacks/pq-vault";
 
 /** The principal that deployed `pqstx`, `lms`, `lmots-w4` and `lmots-w8` on testnet */
 export const TESTNET_DEPLOYER = "ST22AD155SXP2B6GKCVAXKXW0RC6MVE6YWFRSQV80";

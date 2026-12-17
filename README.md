@@ -7,9 +7,12 @@ key is broken.
 
 The contracts have not been audited and are deployed only on testnet.
 
+**[Read the explainer](https://pqstx-explainer.jeff-4ed.workers.dev/)** for
+how LMS signatures work and how the vault uses them, with interactive diagrams.
+
 | Directory | Holds |
 |---|---|
 | [`clarity`](clarity) | The contracts and their tests, as a Clarinet project |
-| [`explainer`](explainer) | A static site that explains LMS and the vault with interactive diagrams |
+| [`explainer`](explainer) | The source of that site |
 
 Each directory has its own README.

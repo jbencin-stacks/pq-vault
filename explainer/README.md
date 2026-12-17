@@ -1,7 +1,8 @@
 # pqSTX explained
 
-A static site that explains the pqSTX vault with interactive diagrams. It has
-two independent sections:
+A static site that explains the pqSTX vault with interactive diagrams,
+published at <https://pqstx-explainer.jeff-4ed.workers.dev/>. It has two
+independent sections:
 
 | Section | Pages | Covers |
 |---|---|---|
