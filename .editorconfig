@@ -1,0 +1,7 @@
+# Clarity is indented with one tab for each level, shown two columns wide, and
+# spaces after the tabs where a line is aligned with the one above
+root = true
+
+[*.clar]
+indent_style = tab
+tab_width = 2
