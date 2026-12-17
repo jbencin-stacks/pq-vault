@@ -31,6 +31,29 @@ export const lmsSignatureLen = (height: number, w: Width) => 8 + otsParams(w).si
 export const lmsSignature = (height: number, q: number, otsSignature: Uint8Array, path: Uint8Array[]) =>
   concat(u32(q), otsSignature, lmsType(height), ...path);
 
+/**
+ * A public key and a signature by leaf `q` of a tree that is never built:
+ * every hash beside the path is made up, which a verifier cannot tell. So it
+ * is quick at any height. `q` may be past the last leaf, to give what a
+ * verifier that does not check it would accept. `n` tells apart trees of one
+ * height.
+ */
+export function loneLeaf(height: number, w: Width, q: number, message: Uint8Array, n = 0) {
+  const i = hash(Uint8Array.of(height, n)).subarray(0, 16);
+  const key = new OneTimeKey(hash(i), i, q, w);
+  const path = Array.from({ length: height }, (_, level) => hash(i, Uint8Array.of(level)));
+
+  // RFC 8554 algorithm 6a: hash up the tree from the leaf
+  let node = 2 ** height + q;
+  let value = leafHash(i, node, key.publicKey().subarray(24));
+  for (const sibling of path) {
+    const children: [Uint8Array, Uint8Array] = node % 2 ? [sibling, value] : [value, sibling];
+    node = Math.floor(node / 2);
+    value = nodeHash(i, node, ...children);
+  }
+  return { publicKey: lmsPublicKey(height, w, i, value), sig: lmsSignature(height, q, key.sign(message), path) };
+}
+
 /** A Merkle tree of one-time keys, derived from a seed as in RFC 8554 appendix A. */
 export class Tree {
   private readonly nodes = new Map<number, Uint8Array>();

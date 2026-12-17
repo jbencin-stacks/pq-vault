@@ -1,7 +1,7 @@
 import { Cl } from "@stacks/transactions";
 import { describe, expect, it } from "vitest";
-import { hash, OneTimeKey, otsParams, Width, WIDTHS } from "./helpers/lmots";
-import { leafHash, lmsPublicKey, lmsSignature, lmsSignatureLen, nodeHash, Tree } from "./helpers/lms";
+import { otsParams, Width, WIDTHS } from "./helpers/lmots";
+import { lmsPublicKey, lmsSignature, lmsSignatureLen, loneLeaf, Tree } from "./helpers/lms";
 import { vectors } from "./helpers/rfc9858";
 
 const deployer = simnet.deployer;
@@ -20,28 +20,6 @@ function corrupt(bytes: Uint8Array, index: number) {
   const copy = Uint8Array.from(bytes);
   copy[index] ^= 1;
   return copy;
-}
-
-/**
- * A public key and a signature by leaf `q` of a tree that is never built:
- * every hash beside the path is made up, which a verifier cannot tell. `q` may
- * be past the last leaf, to give what a verifier that does not check it would
- * accept.
- */
-function loneLeaf(height: number, w: Width, q: number, message: Uint8Array) {
-  const i = hash(Uint8Array.of(height)).subarray(0, 16);
-  const key = new OneTimeKey(hash(i), i, q, w);
-  const path = Array.from({ length: height }, (_, level) => hash(i, Uint8Array.of(level)));
-
-  // RFC 8554 algorithm 6a: hash up the tree from the leaf
-  let node = 2 ** height + q;
-  let value = leafHash(i, node, key.publicKey().subarray(24));
-  for (const sibling of path) {
-    const children: [Uint8Array, Uint8Array] = node % 2 ? [sibling, value] : [value, sibling];
-    node = Math.floor(node / 2);
-    value = nodeHash(i, node, ...children);
-  }
-  return { publicKey: lmsPublicKey(height, w, i, value), sig: lmsSignature(height, q, key.sign(message), path) };
 }
 
 const message = new TextEncoder().encode("message");

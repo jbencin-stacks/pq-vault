@@ -318,12 +318,12 @@ These hold for withdrawals, transfers and `rotate-key` alike.
 
 ## Costs
 
-Measured on simnet at epoch 4.1 with Clarity 7:
+Measured by `npm run bench`, on simnet at epoch 4.1 with Clarity 7:
 
 | Call | Runtime |
 |---|---|
-| `register` | 28,000 |
-| `deposit-stx` | 27,000 |
+| `register` | 30,000 |
+| `deposit-stx` | 28,000 |
 | `withdraw-*`, `transfer-*` and `rotate-key`, with a key of height 5 and width 4 | 540,000 to 660,000 |
 | The same with a key of height 5 and width 8 | 1,300,000 to 2,400,000 |
 | For each 5 more levels of height | add 15,000 |
@@ -349,6 +349,7 @@ clarinet check       # type-check and lint the contracts
 npm install
 npm test             # run the tests on simnet
 npm run test:report  # also report coverage and costs
+npm run bench        # measure the figures under Costs
 ```
 
 - The verifiers are tested against the two RFC 9858 test vectors over
