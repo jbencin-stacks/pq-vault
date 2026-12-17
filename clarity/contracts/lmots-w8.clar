@@ -29,6 +29,17 @@
 ;; index that marks the end of a chain. One byte each: 0x00 to 0xff.
 (define-constant STEPS 0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff)
 
+;; The same indexes from 0x08 on, eight to an entry, for `chain-step-8`
+(define-constant STEPS_8 (list
+  0x08090a0b0c0d0e0f 0x1011121314151617 0x18191a1b1c1d1e1f 0x2021222324252627
+  0x28292a2b2c2d2e2f 0x3031323334353637 0x38393a3b3c3d3e3f 0x4041424344454647
+  0x48494a4b4c4d4e4f 0x5051525354555657 0x58595a5b5c5d5e5f 0x6061626364656667
+  0x68696a6b6c6d6e6f 0x7071727374757677 0x78797a7b7c7d7e7f 0x8081828384858687
+  0x88898a8b8c8d8e8f 0x9091929394959697 0x98999a9b9c9d9e9f 0xa0a1a2a3a4a5a6a7
+  0xa8a9aaabacadaeaf 0xb0b1b2b3b4b5b6b7 0xb8b9babbbcbdbebf 0xc0c1c2c3c4c5c6c7
+  0xc8c9cacbcccdcecf 0xd0d1d2d3d4d5d6d7 0xd8d9dadbdcdddedf 0xe0e1e2e3e4e5e6e7
+  0xe8e9eaebecedeeef 0xf0f1f2f3f4f5f6f7 0xf8f9fafbfcfdfeff))
+
 ;; SHA-256/192. The longest input is `I || q || D_MESG || C` (46 bytes) and a
 ;; message of the maximum length.
 (define-private (hash (data (buff 8238)))
@@ -53,17 +64,49 @@
       (unwrap-panic (slice? input u0 u22)) next (unwrap-panic (slice? (sha256 input) u0 u24)))
     u47)))
 
+;; Eight steps of a chain at once. `input` is what the first of them hashes
+;; and `next` holds the indexes of the eight steps after it. Returns what the
+;; last of those hashes.
+;;
+;; The hashes are written out, the first of them innermost, because a chain
+;; costs about 40% less this way than with a `fold` iteration for each step.
+(define-private (chain-step-8 (next (buff 8)) (input (buff 47)))
+  (let ((prefix (unwrap-panic (slice? input u0 u22))))
+    (unwrap-panic (as-max-len?
+      (concat prefix (unwrap-panic (element-at? next u7))
+        (unwrap-panic (slice? (sha256 (concat prefix (unwrap-panic (element-at? next u6))
+        (unwrap-panic (slice? (sha256 (concat prefix (unwrap-panic (element-at? next u5))
+        (unwrap-panic (slice? (sha256 (concat prefix (unwrap-panic (element-at? next u4))
+        (unwrap-panic (slice? (sha256 (concat prefix (unwrap-panic (element-at? next u3))
+        (unwrap-panic (slice? (sha256 (concat prefix (unwrap-panic (element-at? next u2))
+        (unwrap-panic (slice? (sha256 (concat prefix (unwrap-panic (element-at? next u1))
+        (unwrap-panic (slice? (sha256 (concat prefix (unwrap-panic (element-at? next u0))
+        (unwrap-panic (slice? (sha256 input) u0 u24))
+        )) u0 u24)))) u0 u24)))) u0 u24)))) u0 u24))
+        )) u0 u24)))) u0 u24)))) u0 u24)))
+      u47))))
+
 ;; Finish chain `i` from the signature's `y[i]`. `digit` is the byte of the
 ;; message hash that says how many steps the signer already took, which is
 ;; also the index of the first step that remains.
+;;
+;; The steps are taken one at a time up to an index that is one less than a
+;; multiple of eight, and eight at a time from there.
 (define-private (chain
     (i (buff 2)) (iq (buff 20)) (digit (buff 1)) (y (optional (buff 652))))
-  (unwrap-panic (slice?
-    (fold chain-step
-      ;; No steps remain for digit 255
-      (default-to 0x (slice? STEPS (+ (buff-to-uint-be digit) u1) u256))
-      (unwrap-panic (as-max-len? (concat iq i digit (unwrap-panic y)) u47)))
-    u23 u47)))
+  (let ((d (buff-to-uint-be digit))
+        ;; The entry of `STEPS_8` that the single steps lead up to, counted
+        ;; from 1
+        (entry (/ (+ d u8) u8)))
+    (unwrap-panic (slice?
+      (fold chain-step-8
+        ;; No eight steps remain from digit 248 on
+        (default-to (list) (slice? STEPS_8 (- entry u1) u31))
+        (fold chain-step
+          ;; No steps remain for digit 255
+          (default-to 0x (slice? STEPS (+ d u1) (* u8 entry)))
+          (unwrap-panic (as-max-len? (concat iq i digit (unwrap-panic y)) u47))))
+      u23 u47))))
 
 (define-private (append-z (z (buff 47)) (zs (buff 192)))
   (unwrap-panic (as-max-len? (concat zs z) u192)))

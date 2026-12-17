@@ -176,7 +176,7 @@ takes any of the ten combinations:
 
 - A key of height 5 runs out after 32 signatures, which keeps every wallet's
   key replacement in regular use.
-- Width 8 makes every signature 600 bytes shorter. It takes about five times
+- Width 8 makes every signature 600 bytes shorter. It takes about three times
   the runtime to verify, and about eight times the hashing in the wallet.
   See [Costs](#costs).
 
@@ -337,7 +337,7 @@ Measured on simnet at epoch 4.1 with Clarity 7:
 | `register` | 28,000 |
 | `deposit-stx` | 27,000 |
 | `withdraw-*`, `transfer-*` and `rotate-key`, with a key of height 5 and width 4 | 540,000 to 660,000 |
-| The same with a key of height 5 and width 8 | 2,200,000 to 3,600,000 |
+| The same with a key of height 5 and width 8 | 1,300,000 to 2,400,000 |
 | For each 5 more levels of height | add 15,000 |
 | For naming a next key in a withdrawal or transfer | add 8,000 |
 

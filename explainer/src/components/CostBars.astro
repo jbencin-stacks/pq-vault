@@ -1,12 +1,12 @@
 ---
 // Runtime cost of each call, measured on simnet at epoch 4.1 with Clarity 7
 // (see `clarity/README.md`). All bars share one scale.
-const MAX = 5_000_000;
+const MAX = 4_000_000;
 const rows = [
   { call: "register", low: 28_000, high: 28_000, label: "28,000" },
   { call: "deposit-stx", low: 27_000, high: 27_000, label: "27,000" },
   { call: "withdraw-*, transfer-*, rotate-key", note: "key of width 4", low: 540_000, high: 660_000, label: "540,000 to 660,000" },
-  { call: "withdraw-*, transfer-*, rotate-key", note: "key of width 8", low: 2_200_000, high: 3_600_000, label: "2,200,000 to 3,600,000" },
+  { call: "withdraw-*, transfer-*, rotate-key", note: "key of width 8", low: 1_300_000, high: 2_400_000, label: "1,300,000 to 2,400,000" },
 ];
 const pct = (n: number) => `${(n / MAX) * 100}%`;
 ---
@@ -14,7 +14,7 @@ const pct = (n: number) => `${(n / MAX) * 100}%`;
 <figure class="widget">
   <div class="widget-title">
     <strong>Runtime cost of each call</strong>
-    <span>Key of height 5. Scale: 0 to 5,000,000</span>
+    <span>Key of height 5. Scale: 0 to 4,000,000</span>
   </div>
   <div class="bars">
     {
@@ -35,7 +35,7 @@ const pct = (n: number) => `${(n / MAX) * 100}%`;
   </div>
   <figcaption>
     The lighter part is the range of the one-time signature check, whose cost depends on the digits of the message hash.
-    Even the highest figure is about 0.07% of a block's runtime limit of 5,000,000,000.
+    Even the highest figure is about 0.05% of a block's runtime limit of 5,000,000,000.
   </figcaption>
 </figure>
 

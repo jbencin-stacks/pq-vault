@@ -31,7 +31,7 @@
 ;; - Its LM-OTS type sets the width `w` of its one-time keys: 4 or 8, the
 ;;   bits of the message hash that each hash chain signs. A signature is
 ;;   `1260 + 24h` bytes at width 4 and `660 + 24h` at width 8. Width 8 takes
-;;   about five times the runtime to verify, and about eight times the
+;;   about three times the runtime to verify, and about eight times the
 ;;   hashing in the wallet.
 ;; - Use height 5 and width 4 unless there is a reason not to. A key that
 ;;   runs out after 32 signatures keeps the wallet's key replacement in
