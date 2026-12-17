@@ -111,20 +111,20 @@ import Chapter from "../../layouts/Chapter.astro";
     <table>
       <thead>
         <tr>
-          <th>Height</th><th class="num">Signatures per key</th><th class="num">Signature bytes at width 4</th><th>Good for</th>
+          <th>Height</th><th class="num">Signatures per key</th><th class="num">Signature bytes at width 8</th><th>Good for</th>
         </tr>
       </thead>
       <tbody>
         <tr>
           <td>5, the recommended default</td>
           <td class="num">32</td>
-          <td class="num">1,380</td>
+          <td class="num">780</td>
           <td>The smallest signature of the five. Keys run out often, which keeps key replacement in regular use</td>
         </tr>
         <tr>
           <td>10, 15, 20 or 25</td>
           <td class="num">1,024 to 33,554,432</td>
-          <td class="num">1,500 to 1,860</td>
+          <td class="num">900 to 1,260</td>
           <td>
             Vaults that sign often. The key takes <a href={url("/lms/merkle-tree/")}>much longer to make</a>
           </td>
@@ -144,16 +144,16 @@ import Chapter from "../../layouts/Chapter.astro";
       </thead>
       <tbody>
         <tr>
-          <td>4, the recommended default</td>
-          <td class="num">1,380</td>
-          <td>The least work: for the wallet to make a key and sign, and for the chain to verify</td>
+          <td>8, the recommended default</td>
+          <td class="num">780</td>
+          <td>The smallest transaction</td>
         </tr>
         <tr>
-          <td>8</td>
-          <td class="num">780</td>
+          <td>4</td>
+          <td class="num">1,380</td>
           <td>
-            The smallest transaction. The wallet hashes about eight times as much, and the call
-            <a href={url("/vault/reference/") + "#costs"}>costs about three times as much</a> to run
+            The least work. The wallet hashes about an eighth as much, and the call
+            <a href={url("/vault/reference/") + "#costs"}>costs about a third as much</a> to run
           </td>
         </tr>
       </tbody>

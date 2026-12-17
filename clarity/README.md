@@ -172,13 +172,13 @@ takes any of the ten combinations:
 | 20 | 1,740 | 1,140 | 860 million | 7.0 billion |
 | 25 | 1,860 | 1,260 | 27 billion | 220 billion |
 
-**Height 5 with width 4 is the recommended default.**
+**Height 5 with width 8 is the recommended default.**
 
 - A key of height 5 runs out after 32 signatures, which keeps every wallet's
   key replacement in regular use.
-- Width 8 makes every signature 600 bytes shorter. It takes about three times
-  the runtime to verify, and about eight times the hashing in the wallet.
-  See [Costs](#costs).
+- Width 8 makes every signature 600 bytes shorter than width 4. It takes
+  about three times the runtime to verify, and about eight times the hashing
+  in the wallet. See [Costs](#costs).
 
 ### Messages
 
@@ -324,8 +324,8 @@ Measured by `npm run bench`, on simnet at epoch 4.1 with Clarity 7:
 |---|---|
 | `register` | 28,000 |
 | `deposit-stx` | 27,000 |
-| `withdraw-*`, `transfer-*` and `rotate-key`, with a key of height 5 and width 4 | 480,000 to 600,000 |
-| The same with a key of height 5 and width 8 | 1,300,000 to 2,400,000 |
+| `withdraw-*`, `transfer-*` and `rotate-key`, with a key of height 5 and width 8 | 1,300,000 to 2,400,000 |
+| The same with a key of height 5 and width 4 | 480,000 to 600,000 |
 | For each 5 more levels of height | add 15,000 |
 | For naming a next key in a withdrawal or transfer | add 8,000 |
 
@@ -335,10 +335,10 @@ Measured by `npm run bench`, on simnet at epoch 4.1 with Clarity 7:
 
 Most of a withdrawal transaction is its signature:
 
-| Key | Transaction at width 4 | Transaction at width 8 |
+| Key | Transaction at width 8 | Transaction at width 4 |
 |---|---|---|
-| Height 5 | 1.6 KB | 1.0 KB |
-| Height 25 | 2.1 KB | 1.5 KB |
+| Height 5 | 1.0 KB | 1.6 KB |
+| Height 25 | 1.5 KB | 2.1 KB |
 
 ## Development
 

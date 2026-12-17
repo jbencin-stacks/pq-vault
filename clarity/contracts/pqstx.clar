@@ -33,7 +33,7 @@
 ;;   `1260 + 24h` bytes at width 4 and `660 + 24h` at width 8. Width 8 takes
 ;;   about three times the runtime to verify and eight times the hashing in
 ;;   the wallet.
-;; - Use height 5 and width 4 by default. A key that runs out after 32
+;; - Use height 5 and width 8 by default. A key that runs out after 32
 ;;   signatures keeps the wallet's key replacement in regular use.
 ;; - A key's replacement can have another height or width.
 ;; - Replace a key while 5 to 10 leaves are left. Spare leaves let a wallet
