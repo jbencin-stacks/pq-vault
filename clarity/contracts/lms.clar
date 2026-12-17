@@ -72,7 +72,7 @@
 
 ;; RFC 8554 algorithm 6. Returns the leaf that signed and the number of leaves
 ;; that `key` has, or `none` if `sig` is not a valid signature of `message`.
-(define-read-only (verify (key (buff 48)) (message (buff 1024)) (sig (buff 1860)))
+(define-read-only (verify (key (buff 48)) (message (buff 8192)) (sig (buff 1860)))
   (let ((h (unwrap! (height key) none))
         (leaves (pow u2 h))
         (q (unwrap! (as-max-len? (unwrap! (slice? sig u0 u4) none) u4) none))

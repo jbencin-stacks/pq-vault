@@ -34,8 +34,9 @@
   u16 u16 u16 u16 u16 u16 u16 u16 u16 u16 u16 u16
   u16 u16 u16 u16 u16 u16 u16 u16 u16 u16 u16 u16))
 
-;; SHA-256/192
-(define-private (hash (data (buff 1366)))
+;; SHA-256/192. The longest input is `I || q || D_MESG || C` (46 bytes) and a
+;; message of the maximum length.
+(define-private (hash (data (buff 8238)))
   (unwrap-panic (as-max-len? (unwrap-panic (slice? (sha256 data) u0 u24)) u24)))
 
 ;; RFC 8554 section 4.4: the sum of `15 - digit` over the 48 digits of `q`,
@@ -98,7 +99,7 @@
 ;; The `K` that would make `sig` a valid signature of `message` under the key
 ;; identifiers `iq` (`I || q`): RFC 8554 algorithm 4b. Returns `none` if an
 ;; argument is malformed.
-(define-read-only (candidate-key (iq (buff 20)) (message (buff 1024)) (sig (buff 1252)))
+(define-read-only (candidate-key (iq (buff 20)) (message (buff 8192)) (sig (buff 1252)))
   (if (and (is-eq (len iq) u20)
            (is-eq (len sig) SIGNATURE_LEN)
            (is-eq (slice? sig u0 u4) (some TYPE)))
@@ -120,7 +121,7 @@
   (and (is-eq (len key) PUBLIC_KEY_LEN)
        (is-eq (slice? key u0 u4) (some TYPE))))
 
-(define-read-only (verify (key (buff 48)) (message (buff 1024)) (sig (buff 1252)))
+(define-read-only (verify (key (buff 48)) (message (buff 8192)) (sig (buff 1252)))
   (and (is-public-key key)
        (is-eq
          (candidate-key
