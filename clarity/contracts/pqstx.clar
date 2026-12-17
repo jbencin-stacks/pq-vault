@@ -37,8 +37,8 @@
 ;;
 ;; ## Deriving a key
 ;;
-;; 1. Read `key-index` and `leaf` from `get-vault`. Use 0 for both if the
-;;    vault is not registered yet.
+;; 1. Read `key`, `key-index` and `leaf` from `get-vault`. Use 0 for
+;;    `key-index` and `leaf` if the vault is not registered yet.
 ;; 2. Take the secp256k1 key at `m/5757'/20561'/0'/<account>'/<key_index>'`,
 ;;    with all components hardened.
 ;; 3. Sign `pqSTX` with it as a text message, the way stacks.js and the
@@ -47,8 +47,9 @@
 ;;    `SHA256("\x17Stacks Signed Message:\n" || 0x05 || "pqSTX")`.
 ;; 4. Hash with `SHAKE256(input, 320)`, where `input` is the Clarity
 ;;    serialization of the tuple
-;;    `{signature: r || s, chain: chain, vault: vault, owner: owner}`.
-;;    The length is in bits, as in FIPS 202, so the output is 40 bytes.
+;;    `{signature: r || s, types: types, chain: chain, vault: vault,
+;;    owner: owner}`. The length is in bits, as in FIPS 202, so the output
+;;    is 40 bytes.
 ;; 5. The first 24 bytes are `SEED` and the last 16 are `I`. They give the
 ;;    leaves as in RFC 8554 appendix A, where `H` is the first 24 bytes of
 ;;    SHA-256:
@@ -68,6 +69,8 @@
 ;; | Field        | Type        | Value                                    |
 ;; |--------------|-------------|------------------------------------------|
 ;; | `signature`  | `(buff 64)` | `r`, then `s`: 32 bytes each, big-endian |
+;; | `types`      | `(buff 8)`  | The first eight bytes of the key: its    |
+;; |              |             | LMS type, then its LM-OTS type           |
 ;; | `chain`      | `uint`      | The chain ID, as `chain-id` gives it     |
 ;; | `vault`      | `principal` | This contract                            |
 ;; | `owner`      | `principal` | The vault's owner                        |
@@ -76,6 +79,10 @@
 ;;   specifies it, and the signed messages use it too.
 ;; - The chain, contract and owner give every vault a tree of its own.
 ;;   Without them one leaf would sign a different message for each vault.
+;; - `types` gives every kind of tree secrets of its own. Without it the
+;;   trees of two heights at one key index would share their leaves. To
+;;   sign for a vault, take it from the vault's `key`. For a key that no
+;;   vault holds yet, it is what that key will start with.
 ;; - Treat the signature as a seed. It gives the tree of every vault that
 ;;   uses its path, on every chain.
 ;; - Use the secp256k1 key for nothing else and never export its public key:
@@ -105,13 +112,14 @@
 ;; - `r`: `0x406fbe8c7cf738e2052033ce9e066aaa3808d4a56bf327dfe6a47cbfe1bb71be`
 ;; - `s`: `0x15f792999928b1743bda8678a4bb7cee8aa09e67fbdd3b46097654b50159f2eb`,
 ;;   which is `n - s` of what RFC 6979 gives
+;; - `types`: `0x0000000a00000007`, for a tree of height 5
 ;; - `chain`: `u2147483648`
 ;; - `vault`: `'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM.pqstx`
 ;; - `owner`: `'ST1SJ3DTE5DN7X54YDH5D64R3BCB6A2AG2ZQ8YPD5`
-;; - `SEED`: `0x2eb1b324b40a1fd7b98a685a2a61a67ff920628292a8006e`
-;; - `I`: `0xa98f69ec2fbc31137ae29e7ea57d4bb6`
+;; - `SEED`: `0xe7f7022504b3e401890f2403cb1778672fb6d8b8d36bbe99`
+;; - `I`: `0x17a6d3e8354e61bf11bed7af3c117117`
 ;; - Root of the tree of height 5:
-;;   `0x3cd85f780f37b1eec982555e01c26df11ec80abb9d278c32`
+;;   `0x4891ddf2850a3fa176d9d87421ff49c1adb62f72f9beca70`
 
 (impl-trait 'SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE.sip-010-trait-ft-standard.sip-010-trait)
 (use-trait ft-trait 'SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE.sip-010-trait-ft-standard.sip-010-trait)

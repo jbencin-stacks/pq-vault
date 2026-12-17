@@ -17,9 +17,12 @@ export const leafHash = (i: Uint8Array, node: number, k: Uint8Array) => hash(i, 
 export const nodeHash = (i: Uint8Array, node: number, left: Uint8Array, right: Uint8Array) =>
   hash(i, u32(node), D_INTR, left, right);
 
+/** `type || otstype`: the first eight bytes of a public key, which say what kind of tree it is the root of. */
+export const keyTypes = (height: number, w: Width) => concat(lmsType(height), otsParams(w).typeBytes);
+
 /** `type || otstype || I || T[1]` */
 export const lmsPublicKey = (height: number, w: Width, i: Uint8Array, root: Uint8Array) =>
-  concat(lmsType(height), otsParams(w).typeBytes, i, root);
+  concat(keyTypes(height, w), i, root);
 
 /** The length of a signature: `q`, the one-time signature, `type` and the path. */
 export const lmsSignatureLen = (height: number, w: Width) => 8 + otsParams(w).signatureLen + 24 * height;

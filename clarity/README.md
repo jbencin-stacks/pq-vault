@@ -107,8 +107,8 @@ key:
 (rotate-key next-key sig)
 ```
 
-A wallet that has only the seed phrase reads `key-index` and `leaf`, derives
-the key for that index and goes on from that leaf. See
+A wallet that has only the seed phrase reads `key`, `key-index` and `leaf`,
+derives the key for that index and goes on from that leaf. See
 [Key derivation](#key-derivation).
 
 ## Signatures
@@ -201,12 +201,13 @@ with the deployed contract. In short:
    Clarity serialization of this tuple:
 
    ```clarity
-   {signature: r || s, chain: chain, vault: vault, owner: owner}
+   {signature: r || s, types: types, chain: chain, vault: vault, owner: owner}
    ```
 
    | Field | Type | Value |
    |---|---|---|
    | `signature` | `(buff 64)` | `r`, then `s`: 32 bytes each, big-endian, without the recovery ID |
+   | `types` | `(buff 8)` | The first eight bytes of the key: `type`, then `otstype` |
    | `chain` | `uint` | The chain ID |
    | `vault` | `principal` | The `pqstx` contract |
    | `owner` | `principal` | The vault's owner |
@@ -221,6 +222,10 @@ The chain ID, the contract and the owner are hashed so that every vault has a
 tree of its own. A tree shared between two vaults, such as one on testnet and
 one on mainnet, would sign a different message for each with the same leaf.
 
+`types` is hashed so that every kind of tree has secrets of its own. Without
+it, the trees of two heights at one key index would share their leaves. A
+wallet that signs for a vault takes `types` from the vault's `key`.
+
 ### Test vector
 
 The seed phrase is public. Never use it to secure funds.
@@ -231,16 +236,19 @@ The seed phrase is public. Never use it to secure funds.
 | Path | `m/5757'/20561'/0'/0'/0'` |
 | Private key | `5583e7e00b54e777bd64cc9a8b6ac8f532f93aa912f6306bccc41705628ec042` |
 | Digest of `pqSTX` | `946f3253d6d334b12cf3d3353e7f6e8c288b1bc53e592b8d9643f13d41d696a7` |
-| Seed | `2eb1b324b40a1fd7b98a685a2a61a67ff920628292a8006e` |
-| `I` | `a98f69ec2fbc31137ae29e7ea57d4bb6` |
-| Public key, height 5 | `0000000a00000007a98f69ec2fbc31137ae29e7ea57d4bb63cd85f780f37b1eec982555e01c26df11ec80abb9d278c32` |
-| Public key at `key_index` 1 | `0000000a00000007c67fbe0afa0526de793f98e31fc91a566beae863ecfa2214616ef6d91628294c3c7f2502a1dc23f0` |
+| `types` | `0000000a00000007`, for a tree of height 5 |
+| Seed | `e7f7022504b3e401890f2403cb1778672fb6d8b8d36bbe99` |
+| `I` | `17a6d3e8354e61bf11bed7af3c117117` |
+| Public key, height 5 | `0000000a0000000717a6d3e8354e61bf11bed7af3c1171174891ddf2850a3fa176d9d87421ff49c1adb62f72f9beca70` |
+| Public key at `key_index` 1 | `0000000a00000007ae048784702cfc55097613dda21868e017173c649fa7ebc18648c8e79c78446576cc3359c26710c4` |
+| Public key, height 10 | `0000000b00000007f23f60ef9634c4d966c9ff1435126904c011b0be8154f58326c9baa87e9eb63c9910b003c1c1c035` |
 
 The tuple that is hashed, where `signature` is `r` and then `s`:
 
 ```clarity
 {
   signature: 0x406fbe8c7cf738e2052033ce9e066aaa3808d4a56bf327dfe6a47cbfe1bb71be15f792999928b1743bda8678a4bb7cee8aa09e67fbdd3b46097654b50159f2eb,
+  types: 0x0000000a00000007,
   chain: u2147483648,
   vault: 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM.pqstx,
   owner: 'ST1SJ3DTE5DN7X54YDH5D64R3BCB6A2AG2ZQ8YPD5

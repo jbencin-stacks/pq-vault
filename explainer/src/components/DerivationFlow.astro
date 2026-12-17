@@ -26,11 +26,11 @@ const steps = [
   },
   {
     title: "A tuple that names the vault",
-    how: "The signature, with the chain, the contract and the owner. Its Clarity serialization is hashed with SHAKE256 to 40 bytes.",
+    how: "The signature, with the key's type codes, the chain, the contract and the owner. Its Clarity serialization is hashed with SHAKE256 to 40 bytes.",
     role: "secret",
     label: "Hashed",
     value:
-      "{signature: 0x406f…f2eb, chain: u2147483648, vault: 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM.pqstx, owner: 'ST1SJ3DTE5DN7X54YDH5D64R3BCB6A2AG2ZQ8YPD5}",
+      "{signature: 0x406f…f2eb, types: 0x0000000a00000007, chain: u2147483648, vault: 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM.pqstx, owner: 'ST1SJ3DTE5DN7X54YDH5D64R3BCB6A2AG2ZQ8YPD5}",
   },
 ];
 ---
@@ -59,11 +59,11 @@ const steps = [
       <div class="split">
         <div class="readout role-secret">
           <span>SEED, 24 bytes: every leaf's chains start from it</span>
-          <b>2eb1b324b40a1fd7b98a685a2a61a67ff920628292a8006e</b>
+          <b>e7f7022504b3e401890f2403cb1778672fb6d8b8d36bbe99</b>
         </div>
         <div class="readout role-public">
           <span>I, 16 bytes: goes in the public key</span>
-          <b>a98f69ec2fbc31137ae29e7ea57d4bb6</b>
+          <b>17a6d3e8354e61bf11bed7af3c117117</b>
         </div>
       </div>
     </li>
@@ -72,7 +72,7 @@ const steps = [
       <p>Build the tree of the chosen height from SEED and I. Its root completes the 48-byte key that the vault stores.</p>
       <div class="readout">
         <span>Public key at height 5: type codes, I, root</span>
-        <b>0000000a00000007 a98f69ec2fbc31137ae29e7ea57d4bb6 3cd85f780f37b1eec982555e01c26df11ec80abb9d278c32</b>
+        <b>0000000a00000007 17a6d3e8354e61bf11bed7af3c117117 4891ddf2850a3fa176d9d87421ff49c1adb62f72f9beca70</b>
       </div>
     </li>
   </ol>

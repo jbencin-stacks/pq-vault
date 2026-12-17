@@ -6,6 +6,7 @@ import Chapter from "../../layouts/Chapter.astro";
 
 const tuple = `{
   signature: r || s,  ;; (buff 64): r, then s, 32 bytes each
+  types: types,       ;; (buff 8): the two type codes that start the key
   chain: chain,       ;; uint: the chain ID
   vault: vault,       ;; principal: the pqstx contract
   owner: owner        ;; principal: the vault's owner
@@ -74,6 +75,12 @@ const path = [
     different message for each. That is exactly the reuse that
     <a href={url("/lms/one-time-signatures/")}>breaks a one-time key</a>.
   </p>
+  <p>
+    The type codes are there for the same reason. They are the first eight bytes of the public key, and they say what
+    kind of tree it is the root of. Without them, the trees of two heights at one <code>key_index</code> would grow
+    from the same secrets and share their leaves. A wallet that signs for a vault reads the codes from the vault's
+    <code>key</code>.
+  </p>
 
   <h2>The signature must never change</h2>
   <p>
@@ -120,10 +127,12 @@ const path = [
   <p>A wallet that has only the seed phrase gets back to where it was in four steps:</p>
   <ol>
     <li>
-      Call <code>get-vault</code> for the owner. It returns <code>key-index</code> and <code>leaf</code>. If there is no
-      vault yet, both are 0.
+      Call <code>get-vault</code> for the owner. It returns <code>key</code>, <code>key-index</code> and
+      <code>leaf</code>. If there is no vault yet, the last two are 0.
     </li>
-    <li>Derive the tree for that <code>key-index</code>, as above.</li>
+    <li>
+      Derive the tree for that <code>key-index</code>, as above, with the type codes that <code>key</code> starts with.
+    </li>
     <li>Check that its public key is the vault's <code>key</code>.</li>
     <li>Sign with <code>leaf</code> or a later leaf.</li>
   </ol>

@@ -1,12 +1,15 @@
 import { Cl } from "@stacks/transactions";
 import { describe, expect, it } from "vitest";
 import { deriveTree, hashInput, messageHash, secrets, signature, signingKey, Vault } from "./helpers/derive";
+import { WIDTHS } from "./helpers/lmots";
+import { keyTypes } from "./helpers/lms";
 
 const deployer = simnet.deployer;
 const alice = simnet.getAccounts().get("wallet_1")!;
 const bob = simnet.getAccounts().get("wallet_2")!;
 
 const toHex = (bytes: Uint8Array) => Buffer.from(bytes).toString("hex");
+const HEIGHTS = [5, 10, 15, 20, 25];
 
 // The seed phrase is public. Never use it to secure funds.
 const MNEMONIC = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
@@ -26,7 +29,9 @@ const VAULT: Vault = {
 describe("the test vector", () => {
   const key = signingKey(MNEMONIC, VAULT.account, VAULT.keyIndex);
   const sig = signature(key);
-  const input = hashInput(sig, VAULT.chainId, VAULT.vault, VAULT.owner);
+  // A tree of height 5 whose one-time keys have width 4
+  const types = keyTypes(5, 4);
+  const input = hashInput(sig, types, VAULT.chainId, VAULT.vault, VAULT.owner);
   const { seed, i } = secrets(input);
 
   it("is for the vault contract and an owner of these tests", () => {
@@ -46,35 +51,55 @@ describe("the test vector", () => {
     );
   });
 
+  it("names the kind of tree by the first eight bytes of its key", () => {
+    expect(toHex(types)).toBe("0000000a00000007");
+    expect(deriveTree(MNEMONIC, VAULT).publicKey().subarray(0, 8)).toEqual(types);
+  });
+
   it("hashes the Clarity serialization of a tuple", () => {
     expect(toHex(input)).toBe(
-      "0c00000004" +
+      "0c00000005" +
         `05${toHex(Buffer.from("chain"))}0100000000000000000000000080000000` +
         `05${toHex(Buffer.from("owner"))}051a7321b74e2b6a7e949e6c4ad313035b1665095017` +
         `09${toHex(Buffer.from("signature"))}0200000040${toHex(sig)}` +
+        `05${toHex(Buffer.from("types"))}02000000080000000a00000007` +
         `05${toHex(Buffer.from("vault"))}061a6d78de7b0625dfbfc16c3a8a5735f6dc3dc3f2ce057071737478`,
     );
   });
 
   it("hashes what to-consensus-buff? gives for that tuple", () => {
-    const tuple = `{signature: 0x${toHex(sig)}, chain: u${VAULT.chainId}, vault: '${VAULT.vault}, owner: '${VAULT.owner}}`;
+    const tuple =
+      `{signature: 0x${toHex(sig)}, types: 0x${toHex(types)}, chain: u${VAULT.chainId}, ` +
+      `vault: '${VAULT.vault}, owner: '${VAULT.owner}}`;
     expect(simnet.execute(`(to-consensus-buff? ${tuple})`).result).toBeSome(Cl.buffer(input));
   });
 
   it("hashes the tuple into the seed and I", () => {
-    expect(toHex(seed)).toBe("2eb1b324b40a1fd7b98a685a2a61a67ff920628292a8006e");
-    expect(toHex(i)).toBe("a98f69ec2fbc31137ae29e7ea57d4bb6");
+    expect(toHex(seed)).toBe("e7f7022504b3e401890f2403cb1778672fb6d8b8d36bbe99");
+    expect(toHex(i)).toBe("17a6d3e8354e61bf11bed7af3c117117");
   });
 
   it("builds the tree of height 5", () => {
     expect(toHex(deriveTree(MNEMONIC, VAULT).publicKey())).toBe(
-      "0000000a00000007a98f69ec2fbc31137ae29e7ea57d4bb63cd85f780f37b1eec982555e01c26df11ec80abb9d278c32",
+      "0000000a0000000717a6d3e8354e61bf11bed7af3c1171174891ddf2850a3fa176d9d87421ff49c1adb62f72f9beca70",
     );
   });
 
   it("gives another tree for the key that replaces it", () => {
     expect(toHex(deriveTree(MNEMONIC, { ...VAULT, keyIndex: 1 }).publicKey())).toBe(
-      "0000000a00000007c67fbe0afa0526de793f98e31fc91a566beae863ecfa2214616ef6d91628294c3c7f2502a1dc23f0",
+      "0000000a00000007ae048784702cfc55097613dda21868e017173c649fa7ebc18648c8e79c78446576cc3359c26710c4",
+    );
+  });
+
+  it("gives another tree for one-time keys of width 8", () => {
+    expect(toHex(deriveTree(MNEMONIC, VAULT, 5, 8).publicKey())).toBe(
+      "0000000a000000083c837fd54be0f13dc2d47a858cc2edebd19824773b8b5867afd7aac3877de1d8b4971f024f49280d",
+    );
+  });
+
+  it("gives another tree for height 10", () => {
+    expect(toHex(deriveTree(MNEMONIC, VAULT, 10).publicKey())).toBe(
+      "0000000b00000007f23f60ef9634c4d966c9ff1435126904c011b0be8154f58326c9baa87e9eb63c9910b003c1c1c035",
     );
   });
 });
@@ -108,6 +133,19 @@ describe("a derived key", () => {
     ];
     const keys = [VAULT, ...others].map((v) => toHex(deriveTree(MNEMONIC, v).publicKey()));
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("shares its seed and I with no other height or width at the same key index", () => {
+    // Trees that shared them would share one-time keys: leaf 3 of a tree of
+    // height 5 would be leaf 3 of the tree of height 10, and the chains of a
+    // key of width 4 would be the first steps of those of a key of width 8.
+    const sig = signature(signingKey(MNEMONIC, VAULT.account, VAULT.keyIndex));
+    const all = WIDTHS.flatMap((w) =>
+      HEIGHTS.map((height) => secrets(hashInput(sig, keyTypes(height, w), VAULT.chainId, VAULT.vault, VAULT.owner))),
+    );
+    expect(all).toHaveLength(10);
+    expect(new Set(all.map(({ seed }) => toHex(seed))).size).toBe(10);
+    expect(new Set(all.map(({ i }) => toHex(i))).size).toBe(10);
   });
 
   it("signs with the lower s", () => {

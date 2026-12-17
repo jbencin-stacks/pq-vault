@@ -7,10 +7,10 @@ import { forgeryOdds } from "./forge.ts";
 import { climb, digits, fromHex, messageHash, serializeSignature, toHex, Tree, utf8, verify } from "./lms.ts";
 
 // The test vector in the notes for wallet developers in `pqstx.clar`
-const SEED = fromHex("2eb1b324b40a1fd7b98a685a2a61a67ff920628292a8006e");
-const I = fromHex("a98f69ec2fbc31137ae29e7ea57d4bb6");
+const SEED = fromHex("e7f7022504b3e401890f2403cb1778672fb6d8b8d36bbe99");
+const I = fromHex("17a6d3e8354e61bf11bed7af3c117117");
 const PUBLIC_KEY =
-  "0000000a00000007a98f69ec2fbc31137ae29e7ea57d4bb63cd85f780f37b1eec982555e01c26df11ec80abb9d278c32";
+  "0000000a0000000717a6d3e8354e61bf11bed7af3c1171174891ddf2850a3fa176d9d87421ff49c1adb62f72f9beca70";
 
 const tree = new Tree(SEED, I, 5);
 

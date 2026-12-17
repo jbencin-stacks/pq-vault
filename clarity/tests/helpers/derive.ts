@@ -5,7 +5,7 @@
 import { createHash, createHmac, pbkdf2Sync } from "node:crypto";
 import { Cl, serializeCVBytes, signMessageHashRsv } from "@stacks/transactions";
 import { concat, u32, Width } from "./lmots";
-import { Tree } from "./lms";
+import { keyTypes, Tree } from "./lms";
 
 const CURVE_ORDER = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
 const HARDENED = 0x80000000;
@@ -43,12 +43,14 @@ export function signature(privateKey: Uint8Array) {
 
 /**
  * What SHAKE256 hashes: the Clarity serialization of the tuple
- * `{signature: r || s, chain: chain, vault: vault, owner: owner}`.
+ * `{signature: r || s, types: types, chain: chain, vault: vault, owner: owner}`.
+ * `types` is the first eight bytes of the key being derived.
  */
-export const hashInput = (sig: Uint8Array, chainId: number, vault: string, owner: string) =>
+export const hashInput = (sig: Uint8Array, types: Uint8Array, chainId: number, vault: string, owner: string) =>
   serializeCVBytes(
     Cl.tuple({
       signature: Cl.buffer(sig),
+      types: Cl.buffer(types),
       chain: Cl.uint(chainId),
       vault: Cl.principal(vault),
       owner: Cl.principal(owner),
@@ -74,10 +76,11 @@ export type Vault = {
 
 /**
  * The tree of height `height` that holds a vault's key number `keyIndex`. Its
- * leaves are one-time keys of width `w`.
+ * leaves are one-time keys of width `w`. Both are hashed into the tree's
+ * secrets, so each kind of tree at a key index has its own.
  */
 export function deriveTree(mnemonic: string, v: Vault, height = 5, w: Width = 4) {
   const sig = signature(signingKey(mnemonic, v.account, v.keyIndex));
-  const { seed, i } = secrets(hashInput(sig, v.chainId, v.vault, v.owner));
+  const { seed, i } = secrets(hashInput(sig, keyTypes(height, w), v.chainId, v.vault, v.owner));
   return new Tree(seed, i, height, w);
 }
